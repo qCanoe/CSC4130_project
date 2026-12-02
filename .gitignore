@@ -1,0 +1,21 @@
+# Dependencies & build outputs
+node_modules/
+.next/
+dist/
+dist-single/
+coverage/
+*.tsbuildinfo
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+~$*
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Oversized (>100MB) raw video recordings exceeding GitHub's file size limit
+CSC4130-Team4-Assignment2/Phase1/Paper prototype test recordings/*.mp4

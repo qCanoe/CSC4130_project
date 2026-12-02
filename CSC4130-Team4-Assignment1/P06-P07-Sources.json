@@ -1,0 +1,238 @@
+{
+  "title": "P06-P07 portable interview material manifest",
+  "export_date": "2026-10-14",
+  "exported_at": "2026-10-14T01:14:12.972257+08:00",
+  "interviewer": "张竣翔",
+  "intended_destination": "Existing CSC4130-Team4-Assignment1 OneDrive folder",
+  "cloud_upload_status": "not_asserted_by_this_local_export",
+  "expected_total_file_count": 15,
+  "byte_preserved_original_count": 8,
+  "portable_or_derived_file_count": 7,
+  "paths_relative_to": "This manifest directory",
+  "hash_algorithm": "SHA-256",
+  "self_hash_policy": "Manifest lists hashes of the other 14 files; its own hash is intentionally excluded to avoid a circular checksum.",
+  "records": [
+    {
+      "participant_id": "P06",
+      "recording": {
+        "platform": "PLAUD",
+        "source_recording_id": "e8cde68d61d745c306dfbf6b8fd94753",
+        "cloud_title": "2026-10-13 22:59:31",
+        "recorded_at": "2026-10-13T22:59:31.669000+08:00",
+        "source_start_at_raw_utc_without_timezone": "2026-10-13T14:59:31.669000",
+        "source_time_convention": "PLAUD CN adapter interpreted source start_at as UTC; displayed local times UTC+08:00.",
+        "cloud_duration_ms": 890000,
+        "audio_duration_seconds": 890.64,
+        "codec": "mp3",
+        "sample_rate_hz": 44100,
+        "channels": 1,
+        "downloaded_at": "2026-10-13T15:50:15.509549+00:00",
+        "path": "Interview Record/Interview-Record-06.mp3"
+      },
+      "asr": {
+        "provider": "Aliyun Bailian",
+        "model": "qwen-audio-3.1-asr-flash-filetrans",
+        "status": "SUCCEEDED",
+        "sentence_count": 125,
+        "first_recognized_speech_ms": 154350,
+        "last_recognized_speech_ms": 887760,
+        "full_audio_transcribed": true,
+        "manual_audio_verification": false
+      },
+      "research_scope_ms": {
+        "start": 188000,
+        "end": 736000,
+        "basis": "Question-and-answer content boundaries read from machine transcript; full originals preserved."
+      },
+      "complete_source_scope": "Full original audio, TXT, ASR response and timecoded transcript are retained; P06 post-interview conversation is excluded only from research summaries.",
+      "consent": {
+        "path": "Interview Consent Form/Needfinding Consent Form 06.pdf",
+        "status": "received_signed_visually_checked",
+        "received_date": "2026-10-14",
+        "signature_date_as_written": "2026-10-13",
+        "video_recording": "Yes",
+        "audio_recording": "Yes",
+        "presentation_use": "Yes",
+        "participant_mapping": "confirmed by interviewer on 2026-10-14; names are not repeated in this manifest",
+        "validation_scope": "Visible completion checked; original PDF unchanged."
+      }
+    },
+    {
+      "participant_id": "P07",
+      "recording": {
+        "platform": "PLAUD",
+        "source_recording_id": "dd7b7217c89b6424b7509bb3955954e4",
+        "cloud_title": "2026-10-13 23:19:06",
+        "recorded_at": "2026-10-13T23:19:06.647000+08:00",
+        "source_start_at_raw_utc_without_timezone": "2026-10-13T15:19:06.647000",
+        "source_time_convention": "PLAUD CN adapter interpreted source start_at as UTC; displayed local times UTC+08:00.",
+        "cloud_duration_ms": 861000,
+        "audio_duration_seconds": 861.84,
+        "codec": "mp3",
+        "sample_rate_hz": 44100,
+        "channels": 1,
+        "downloaded_at": "2026-10-13T15:48:19.731608+00:00",
+        "path": "Interview Record/Interview-Record-07.mp3"
+      },
+      "asr": {
+        "provider": "Aliyun Bailian",
+        "model": "qwen-audio-3.1-asr-flash-filetrans",
+        "status": "SUCCEEDED",
+        "sentence_count": 112,
+        "first_recognized_speech_ms": 112900,
+        "last_recognized_speech_ms": 858430,
+        "full_audio_transcribed": true,
+        "manual_audio_verification": false
+      },
+      "research_scope_ms": {
+        "start": 145000,
+        "end": 835000,
+        "basis": "Question-and-answer content boundaries read from machine transcript; full originals preserved."
+      },
+      "complete_source_scope": "Full original audio, TXT, ASR response and timecoded transcript are retained; P06 post-interview conversation is excluded only from research summaries.",
+      "consent": {
+        "path": "Interview Consent Form/Needfinding Consent Form 07.pdf",
+        "status": "received_signed_visually_checked",
+        "received_date": "2026-10-14",
+        "signature_date_as_written": "2026-10-13",
+        "video_recording": "Yes",
+        "audio_recording": "Yes",
+        "presentation_use": "Yes",
+        "participant_mapping": "confirmed by interviewer on 2026-10-14; names are not repeated in this manifest",
+        "validation_scope": "Visible completion checked; original PDF unchanged."
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "Interview Consent Form/Needfinding Consent Form 06.pdf",
+      "kind": "byte_preserved_original_copy",
+      "bytes": 1066488,
+      "sha256": "65993748aef13b8eacfa5a3f861697fc80ca2bfabe67f3f511d19423935026d3",
+      "source_original_filename": "Needfinding Consent Form 2026(3).pdf",
+      "source_sha256": "65993748aef13b8eacfa5a3f861697fc80ca2bfabe67f3f511d19423935026d3",
+      "byte_copy_verified": true
+    },
+    {
+      "path": "Interview Record/Interview-Record-06.mp3",
+      "kind": "byte_preserved_original_copy",
+      "bytes": 14251197,
+      "sha256": "386180e8f433a0fb70bc9e06fb03e4de0e2bfe65c7b1a556cbb607b9246ee8cd",
+      "source_original_filename": "audio.mp3",
+      "source_sha256": "386180e8f433a0fb70bc9e06fb03e4de0e2bfe65c7b1a556cbb607b9246ee8cd",
+      "byte_copy_verified": true
+    },
+    {
+      "path": "Interview Note/Interview-Transcript-06.txt",
+      "kind": "byte_preserved_original_copy",
+      "bytes": 10121,
+      "sha256": "ceda8213949ef61f9ed81cfbba9a77c933654988e8fe4b2935b8b38373f97379",
+      "source_original_filename": "transcript.txt",
+      "source_sha256": "ceda8213949ef61f9ed81cfbba9a77c933654988e8fe4b2935b8b38373f97379",
+      "byte_copy_verified": true
+    },
+    {
+      "path": "Interview Note/Interview-Transcript-06.raw.json",
+      "kind": "byte_preserved_original_copy",
+      "bytes": 373473,
+      "sha256": "7ef2d25a87d907c39b7f92eea5a7350ae9bc1a1bfbc8fd1caadee7f39af23859",
+      "source_original_filename": "raw.json",
+      "source_sha256": "7ef2d25a87d907c39b7f92eea5a7350ae9bc1a1bfbc8fd1caadee7f39af23859",
+      "byte_copy_verified": true
+    },
+    {
+      "path": "Interview Note/SIS 选课系统用户体验访谈-P06.md",
+      "kind": "portable_derived_interview_notes",
+      "bytes": 8076,
+      "sha256": "f5eb7728ce10ddc4b8680908308a96394f9e9990fa214a57aa18764a78a2370b",
+      "source_original_filename": "interview-notes.md",
+      "source_sha256": "245f0cc55269a02d627d70cbc42e7a4907db77dd28c9c831e7314b90253db08a",
+      "modifications": "Relative links and portable source descriptions adapted; evidence, quotations and analysis retained."
+    },
+    {
+      "path": "Interview Note/Interview-Transcript-06.md",
+      "kind": "portable_full_asr_markdown",
+      "bytes": 25624,
+      "sha256": "ecff86e33e9ad454bd97fea0f3c3db4a23bf3fc2f95b2c283af536ed429ae588",
+      "source_original_filename": "transcript.md",
+      "source_sha256": "22926887d625a3860320f149c5139a292b82d0c9ceb093852f41069648296f85",
+      "modifications": "Only the preamble changed: absolute source path replaced with relative recording link and export/scope notes. Everything from the full-transcript heading onward is unchanged."
+    },
+    {
+      "path": "Interview Consent Form/Needfinding Consent Form 07.pdf",
+      "kind": "byte_preserved_original_copy",
+      "bytes": 129763,
+      "sha256": "bc79c115135ef1dfa2e278dcd471b5f06b5c697a4a1e832d15c4f7d399bcc7ad",
+      "source_original_filename": "Needfinding Consent Form 2026(4).pdf",
+      "source_sha256": "bc79c115135ef1dfa2e278dcd471b5f06b5c697a4a1e832d15c4f7d399bcc7ad",
+      "byte_copy_verified": true
+    },
+    {
+      "path": "Interview Record/Interview-Record-07.mp3",
+      "kind": "byte_preserved_original_copy",
+      "bytes": 13790606,
+      "sha256": "6d2b9875d9c1ba6e64a81e84792a6468498295ae1b1bf812aeb40956c5de801c",
+      "source_original_filename": "audio.mp3",
+      "source_sha256": "6d2b9875d9c1ba6e64a81e84792a6468498295ae1b1bf812aeb40956c5de801c",
+      "byte_copy_verified": true
+    },
+    {
+      "path": "Interview Note/Interview-Transcript-07.txt",
+      "kind": "byte_preserved_original_copy",
+      "bytes": 11869,
+      "sha256": "12b05c760298a19273d7cd366f4f27bcba2fcafb6e0d7f53498565da3605f5ff",
+      "source_original_filename": "transcript.txt",
+      "source_sha256": "12b05c760298a19273d7cd366f4f27bcba2fcafb6e0d7f53498565da3605f5ff",
+      "byte_copy_verified": true
+    },
+    {
+      "path": "Interview Note/Interview-Transcript-07.raw.json",
+      "kind": "byte_preserved_original_copy",
+      "bytes": 425595,
+      "sha256": "1a1d601613099aaf0827edc2221ebc0441a5cf77457dbeb4aa60c7fa2ae1e593",
+      "source_original_filename": "raw.json",
+      "source_sha256": "1a1d601613099aaf0827edc2221ebc0441a5cf77457dbeb4aa60c7fa2ae1e593",
+      "byte_copy_verified": true
+    },
+    {
+      "path": "Interview Note/SIS 选课系统用户体验访谈-P07.md",
+      "kind": "portable_derived_interview_notes",
+      "bytes": 14130,
+      "sha256": "7e5ab2669782e6ee9b4ed6ebd6b7c50ea8111ed2c4b0e5a4def3f536460b42a2",
+      "source_original_filename": "interview-notes.md",
+      "source_sha256": "bbf18d1d79ffdabfaedcad53fb1cdfb9943edfd52d3a56114d36c899925a19ec",
+      "modifications": "Relative links and portable source descriptions adapted; evidence, quotations and analysis retained."
+    },
+    {
+      "path": "Interview Note/Interview-Transcript-07.md",
+      "kind": "portable_full_asr_markdown",
+      "bytes": 28477,
+      "sha256": "492c8cad05e610493b6031eeb8f4e10fe57772ce99e2575b26c47c3a779c0b77",
+      "source_original_filename": "transcript.md",
+      "source_sha256": "5370dd0ea43270a310e8f12c7dc4233733d07846e6b8b10d13f535b0c6e3f7c7",
+      "modifications": "Only the preamble changed: absolute source path replaced with relative recording link and export/scope notes. Everything from the full-transcript heading onward is unchanged."
+    },
+    {
+      "path": "Interview Note/P06-P07-Summary.md",
+      "kind": "portable_derived_summary",
+      "bytes": 3333,
+      "sha256": "c5e8bb2f83b4c0fdc9ebedef016f43815038d1b78cee3711cb4faed90b3bc482",
+      "source_original_filename": "README.md",
+      "source_sha256": "ff39e8cdef9e60425250b88c2930e27238e2cedd98c19b4199834d9da3dfdc49",
+      "modifications": "Summary exported from existing archive overview and notes; local paths removed, relative links adapted, consent completion retained, evidence boundaries explicit."
+    },
+    {
+      "path": "P06-P07-Material-Index.md",
+      "kind": "portable_material_index",
+      "bytes": 2900,
+      "sha256": "d50d67eb7155415e708be57e05882b2eeaaaf4f73eff1e0af6d4e3927230cf22"
+    }
+  ],
+  "validation": {
+    "byte_copies_match_sources": true,
+    "full_asr_markdown_body_unchanged": true,
+    "original_local_archive_unchanged": true,
+    "local_paths_cache_paths_and_url_tokens_excluded": true,
+    "relative_markdown_links_resolve_in_package": true
+  }
+}

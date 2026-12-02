@@ -1,0 +1,128 @@
+{
+  "archive_date": "2026-10-14",
+  "prepared_at": "2026-10-14T02:40:16.626996+08:00",
+  "purpose": "Update P08 signed consent status and preserve interview responses",
+  "destination_folder": "https://cuhko365-my.sharepoint.com/personal/122090433_link_cuhk_edu_cn/Documents/CSC4130-Team4-Assignment1",
+  "package_status": "prepared_for_upload",
+  "participant_record_count": 8,
+  "p08": {
+    "format": "AI-hosted six-question text interview",
+    "team_member": true,
+    "signed_consent": "received_visually_checked",
+    "official_interview_eligibility": "not_confirmed",
+    "audio": null,
+    "duration": null,
+    "consent_date": "2026-10-14",
+    "consent_permissions": {
+      "video": "Yes",
+      "audio": "Yes",
+      "presentation": "Yes"
+    },
+    "consent_file": "Interview Consent Form/Needfinding Consent Form 08.pdf"
+  },
+  "consent_gaps": [
+    "P01 signed form not received",
+    "P05 permission choices and complete date incomplete"
+  ],
+  "source_records": {
+    "P01": {
+      "path": "assignments/assignment-1/team-materials/2026-10-13/qin-yuyang/CSC4130-Team4-Assignment1/Interview Note/SIS 选课系统用户体验访谈-P01.md",
+      "bytes": 23133,
+      "sha256": "1e617367d68a08ea794f2bf62f20ab130b9cc32a1ecf3924fd6d4fe5a329f5f1"
+    },
+    "P02": {
+      "path": "assignments/assignment-1/team-materials/2026-10-13/qin-yuyang/CSC4130-Team4-Assignment1/Interview Note/SIS 选课系统用户体验访谈-P02.md",
+      "bytes": 20155,
+      "sha256": "57b45989439cd1ee67cb0e0ddfc1dd11c3b6e9e7356195da69adad4dde9d1001"
+    },
+    "P03": {
+      "path": "assignments/assignment-1/team-materials/2026-10-13/qin-yuyang/CSC4130-Team4-Assignment1/Interview Note/SIS 选课系统用户体验访谈-P03.md",
+      "bytes": 18586,
+      "sha256": "ebf52a718e3f62206c17c51af6d370d3ae9334c07034547192273d85f1fd0cb6"
+    },
+    "P04": {
+      "path": "assignments/assignment-1/team-materials/2026-10-13/zhang-yuntian/SIS 选课系统用户体验访谈-P04(1).docx",
+      "bytes": 23442,
+      "sha256": "bd510963ec623e5be5d601c0efb590e74618f236d5e47bd30a00d6388710ab9a"
+    },
+    "P05": {
+      "path": "assignments/assignment-1/team-materials/2026-10-13/zhang-yuntian/SIS 选课系统用户体验访谈-P05.docx",
+      "bytes": 22865,
+      "sha256": "1e2e576078031980b6fea9b5735f62c1d787abbd7c552397bc62b72a30a82c03"
+    },
+    "P06": {
+      "path": "assignments/assignment-1/team-materials/2026-10-13/zhang-junxiang/P06/interview-notes.md",
+      "bytes": 7741,
+      "sha256": "245f0cc55269a02d627d70cbc42e7a4907db77dd28c9c831e7314b90253db08a"
+    },
+    "P07": {
+      "path": "assignments/assignment-1/team-materials/2026-10-13/zhang-junxiang/P07/interview-notes.md",
+      "bytes": 13812,
+      "sha256": "bbf18d1d79ffdabfaedcad53fb1cdfb9943edfd52d3a56114d36c899925a19ec"
+    },
+    "P08": {
+      "path": "assignments/assignment-1/team-materials/2026-10-14/zhang-junxiang/P08/interview-qa.json",
+      "bytes": 10136,
+      "sha256": "2f12252e23d516c0a9230fb48caea9bdf070df5d28ded30c23f9ba7e9105df22"
+    },
+    "five_person_prior_summary": {
+      "path": "assignments/assignment-1/team-materials/2026-10-13/zhang-yuntian/SIS 选课系统用户访谈调研结果整理（五人版）.docx",
+      "bytes": 34733,
+      "sha256": "57da67f0012c7d29efd3cbf95b2029bfa9c288437a43eb0263b4b1344ef563d6"
+    },
+    "P08_consent": {
+      "path": "assignments/assignment-1/team-materials/2026-10-14/zhang-junxiang/consent-forms/Needfinding Consent Form 2026.pdf",
+      "bytes": 180697,
+      "sha256": "68f77acd82305cdd4885d70730e6df300e467328f2d0ff8febc771ae8fcf42ac"
+    }
+  },
+  "files": [
+    {
+      "path": "Interview Consent Form/Needfinding Consent Form 08.pdf",
+      "bytes": 180697,
+      "sha256": "68f77acd82305cdd4885d70730e6df300e467328f2d0ff8febc771ae8fcf42ac"
+    },
+    {
+      "path": "Interview Note/Interview-Text-08.json",
+      "bytes": 10536,
+      "sha256": "e2d81b5f3342f37342c588089038f443843996317579c60e39ced38ce56e8770"
+    },
+    {
+      "path": "Interview Note/Interview-Text-08.md",
+      "bytes": 10204,
+      "sha256": "330e0f81bb3ce2b79f40ffee4206134a0430596caa42a2f4d3e223f383978acd"
+    },
+    {
+      "path": "Interview Note/SIS 选课系统用户体验访谈-P08.md",
+      "bytes": 5409,
+      "sha256": "57638e9b4bd7f62d364e6d64e7f7330c2e478122d6a26d62855bc0f24f67a041"
+    },
+    {
+      "path": "SIS-Interview-Master-P01-P08-2026-10-14.docx",
+      "bytes": 44296,
+      "sha256": "2ead3eaec4e2c07944b77343109dbc1c713586e90ab58ca8eb433554309220be"
+    },
+    {
+      "path": "SIS-Interview-Master-P01-P08-2026-10-14.md",
+      "bytes": 10753,
+      "sha256": "fd8e2635492d2ad14d9ae2b79c8a24051f412bbfa95a488cbc8d0354dd09da88"
+    }
+  ],
+  "verification": {
+    "participant_answers": "six answers preserved in full and checked against conversation",
+    "local_hashes_only": true,
+    "remote_byte_hash_verification": false
+  },
+  "notes": [
+    "Original PDF and previous local package are preserved.",
+    "Only current consent metadata in the cloud Q&A copies was updated; all six questions and answers remain unchanged.",
+    "P08 interview eligibility remains unconfirmed; consent receipt does not resolve this.",
+    "No interview audio was added or inferred from audio/video consent choices.",
+    "Cloud upload completion is recorded separately in the local receipt."
+  ],
+  "previous_package": {
+    "path": "assignments/assignment-1/onedrive-upload-p08-2026-10-14",
+    "source_manifest_sha256": "c473f270e57a827f31c6eceb40fb5ba32ae976d3db38bcc9e3ec45c34d3b82ae",
+    "preserved": true
+  }
+}

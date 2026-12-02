@@ -1,0 +1,1188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>PlanPlayground V4</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2032%2032%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%231447C8%22%2F%3E%3Cg%20fill%3D%22%23fff%22%3E%3Crect%20x%3D%228%22%20y%3D%227%22%20width%3D%227%22%20height%3D%2210%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%2219%22%20width%3D%227%22%20height%3D%226%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%227%22%20width%3D%227%22%20height%3D%225%22%20rx%3D%222%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%2217.75%22%20y%3D%2214.75%22%20width%3D%225.5%22%20height%3D%229.5%22%20rx%3D%221.5%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E">
+<style>
+:root{
+  --canvas:#EEF1F6; --surface:#FFFFFF; --surface-2:#F7F9FC; --line:#DCE2EA; --line-strong:#C4CDD8;
+  --ink:#162338; --ink-2:#33435A; --muted:#485B70;
+  --primary:#1447C8; --primary-hover:#0F3AA6; --primary-tint:#E8EEFC; --primary-line:#B7C8F3;
+  --planned:#E9EEF3; --locked:#253953;
+  --inplan:#086440; --inplan-tint:#E5F5EB; --inplan-line:#A9D8BC;
+  --danger:#A62620; --danger-tint:#FCEBEA; --danger-line:#F0B7B3;
+  --warn:#8A5A00; --warn-tint:#FFF4D6;
+  --radius:8px; --radius-sm:6px;
+  --shadow-1:0 1px 2px rgba(22,35,56,.06),0 1px 3px rgba(22,35,56,.05);
+  --shadow-2:0 8px 24px rgba(22,35,56,.12),0 2px 6px rgba(22,35,56,.06);
+  --shadow-3:0 24px 64px rgba(22,35,56,.22),0 4px 12px rgba(22,35,56,.08);
+  --font:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --hour:52px;
+  --ease:cubic-bezier(.16,1,.3,1);
+  /* shadcn/ui semantic aliases, mapped onto the PlanPlayground palette */
+  --accent:#F1F4F9;          /* hover fill for ghost / outline controls */
+  --ring:rgba(20,71,200,.38); /* 3px focus halo */
+  --shadow-xs:0 1px 2px rgba(22,35,56,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--canvas);color:var(--ink);font:400 14px/1.45 var(--font);font-feature-settings:"tnum" 1,"cv11" 1;-webkit-font-smoothing:antialiased;caret-color:var(--primary);min-width:1280px}
+::selection{background:var(--primary-tint);color:var(--ink)}
+*{scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ring)}
+.tab:focus-visible{box-shadow:none}
+.tab:focus-visible .tl{box-shadow:0 0 0 3px var(--ring)}
+a{color:var(--primary);text-underline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg.i.sm{width:14px;height:14px}
+svg.i.lg{width:20px;height:20px}
+
+/* ---------- header ---------- */
+.top{height:56px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 32px;gap:24px;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px}
+.brand h1{margin:0;font-size:18px;line-height:24px;font-weight:650;letter-spacing:-.015em;white-space:nowrap}
+.brand .mark{width:28px;height:28px;flex:none;display:block}
+.brand .mark svg{display:block;width:100%;height:100%}
+.pill{height:24px;font-size:12px;font-weight:550;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:0 10px 0 8px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.pill svg.i{width:13px;height:13px}
+/* header tabs: full-height hit area, a rounded label that takes the hover fill,
+   and one underline that slides to the active label */
+.tabs{position:relative;display:flex;gap:2px;margin-left:8px;height:100%}
+.tab{position:relative;background:none;border:0;padding:0 2px;height:100%;display:flex;align-items:center;font-weight:550;font-size:14px;color:var(--muted);transition:color .15s}
+.tab .tl{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:6px;transition:background-color .15s,box-shadow .15s}
+.tab:hover{color:var(--ink)}
+.tab:hover .tl{background:var(--accent)}
+.tab[aria-current="page"]{color:var(--ink)}
+.tab[aria-current="page"]:hover .tl{background:none}
+.tab-ind{position:absolute;left:0;bottom:-1px;height:2px;border-radius:2px 2px 0 0;background:var(--primary);pointer-events:none}
+.tab-ind.live{transition:transform .32s var(--ease),width .32s var(--ease)}
+.count{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--planned);color:var(--muted);font-size:12px;font-weight:600;line-height:20px;text-align:center;font-variant-numeric:tabular-nums;transition:background-color .2s,color .2s}
+.count.has{background:var(--primary-tint);color:var(--primary)}
+.ready .count.bump{animation:bump .42s var(--ease)}
+@keyframes bump{0%{scale:.6}55%{scale:1.18}100%{scale:1}}
+.top .spacer{flex:1}
+.term{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);white-space:nowrap}
+.term b{font-weight:550;color:var(--ink-2)}
+.top .sep{width:1px;height:20px;background:var(--line);margin:0 -8px}
+.iconbtn.ghost{border-color:transparent;box-shadow:none;background:none;color:var(--muted)}
+.iconbtn.ghost:hover{background:var(--accent);color:var(--ink)}
+.iconbtn{width:36px;height:36px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);box-shadow:var(--shadow-xs);display:grid;place-items:center;color:var(--ink-2);transition:background-color .15s,color .15s}
+.iconbtn:hover{background:var(--accent);color:var(--ink)}
+/* ghost icon button: dialog, sheet and status-bar close */
+.xbtn{width:32px;height:32px;flex:none;border:0;border-radius:6px;background:none;display:grid;place-items:center;color:var(--muted);transition:background-color .15s,color .15s}
+.xbtn:hover{background:var(--accent);color:var(--ink)}
+
+/* ---------- layout ---------- */
+.page{padding:16px 32px}
+.page:focus{outline:none}
+.crumbs{display:flex;align-items:center;gap:8px;margin:-4px 0 12px;min-height:32px}
+.crumbs .btn{margin-left:-10px}
+.crumbs .sl{color:var(--line-strong)}
+.crumbs h2{margin:0;font-size:18px;line-height:26px;font-weight:650;letter-spacing:-.01em}
+.crumbs .meta{margin-left:auto;font-size:13px;color:var(--muted)}
+.cmpbar .muted{font-size:13px;color:var(--muted)}
+.ready .view{animation:viewin .24s var(--ease)}
+@keyframes viewin{from{opacity:0;translate:0 6px}}
+/* the workspace fills the viewport below the title row; columns share one height so the week never scrolls away */
+.ws{display:grid;grid-template-columns:320px minmax(0,1fr) 340px;gap:16px;align-items:stretch;height:clamp(560px,calc(100vh - 88px),980px)}
+.ws>.panel{min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-1)}
+.panel-h{padding:16px 16px 12px;display:flex;align-items:center;gap:8px}
+.panel-h h2{font-size:18px;line-height:26px;font-weight:650;margin:0;letter-spacing:-.01em}
+
+/* ---------- buttons ---------- */
+/* Button: variants default (primary) · outline (secondary) · ghost (text) · destructive-ghost · link; sizes default 40 · sm 32 · xs 28 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;font-weight:600;font-size:14px;line-height:1;border:1px solid transparent;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s;white-space:nowrap;user-select:none}
+.btn svg.i{width:16px;height:16px}
+.btn-primary{background:var(--primary);color:#fff;box-shadow:var(--shadow-xs)}
+.btn-primary:hover{background:var(--primary-hover)}
+.btn-secondary{background:var(--surface);border-color:var(--line-strong);color:var(--ink);box-shadow:var(--shadow-xs)}
+.btn-secondary:hover{background:var(--accent)}
+.btn-text{background:none;color:var(--primary);padding:0 10px}
+.btn-text:hover{background:var(--primary-tint)}
+.btn-danger-text{background:none;color:var(--danger);padding:0 10px}
+.btn-danger-text:hover{background:var(--danger-tint)}
+.btn-link{height:auto;padding:0;border:0;background:none;color:var(--primary);font-weight:600;text-underline-offset:3px}
+.btn-link:hover{text-decoration:underline}
+.btn[disabled],.btn[aria-disabled="true"]{background:var(--planned);color:#6B7A8C;border-color:transparent;box-shadow:none;cursor:not-allowed}
+.btn-block{width:100%}
+.btn-sm{height:32px;padding:0 12px;font-size:13px;gap:6px}
+.btn-sm svg.i,.btn-xs svg.i{width:14px;height:14px}
+.btn-xs{height:28px;padding:0 10px;font-size:13px;gap:6px;border-radius:6px}
+
+/* ---------- left: sections ---------- */
+.search{margin:0 16px 16px;width:calc(100% - 32px);height:40px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);box-shadow:var(--shadow-xs);display:flex;align-items:center;gap:8px;padding:0 8px 0 12px;color:var(--muted);text-align:left;transition:background-color .15s}
+.search:hover{background:var(--accent)}
+.search kbd{margin-left:auto}
+.course-h{padding:0 16px 12px;border-bottom:1px solid var(--line)}
+/* course chips: one-click switching between courses with sections */
+.crs{position:relative;display:flex;gap:6px;overflow-x:auto;padding:0 16px 12px;margin-top:-4px;scrollbar-width:none;scroll-padding:0 16px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 24px),transparent)}
+.crs::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--ink-2);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;transition:background-color .15s,border-color .15s,color .15s}
+.chip svg.i{width:12px;height:12px;color:var(--inplan);stroke-width:2.5}
+.chip:hover{background:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--primary-tint);border-color:var(--primary);color:var(--primary);box-shadow:0 0 0 1px var(--primary) inset}
+.chip[aria-pressed="true"]:focus-visible{box-shadow:0 0 0 1px var(--primary) inset,0 0 0 3px var(--ring)}
+.t-plan{color:var(--inplan);font-weight:600}
+.ready .course-h,.ready .sections{animation:viewin .24s var(--ease)}
+.code{font-size:12px;font-weight:600;color:var(--primary);letter-spacing:.01em}
+.code-inl{color:var(--primary);font-weight:650;margin-right:6px}
+@media (max-height:860px){.blk{padding:4px 8px}.blk .tag{float:left;height:17px;margin-right:4px}.blk .tag .tw{display:none}}
+@media (max-width:1400px){.wide-only{display:none}.blk .tag .tw{display:none}.ws{grid-template-columns:288px minmax(0,1fr) 304px}}
+/* alternatives take the decision column, so the week and the section list stay exactly where they were */
+.drawer-in{animation:slide .26s var(--ease)}
+.drawer-in .ov-h{padding:16px 16px 12px}
+.drawer-in .ov-h h2{font-size:18px;line-height:26px}
+.drawer-in .ov-b{padding:12px 16px 16px;flex:1;min-height:0}
+.drawer-in .alt{padding:12px}
+.facts{display:grid;gap:10px;margin:0;font-size:13px}
+.facts div{display:grid;gap:1px}
+.facts dt{font-weight:600;color:var(--ink)}
+.facts dd{margin:0;color:var(--muted)}
+.opt.slot{border:1px dashed var(--line-strong);background:transparent;box-shadow:none;justify-content:center;align-items:center;text-align:center;color:var(--muted)}
+.opt.slot h3,.opt.slot p{margin:0}
+.opt.slot h3{color:var(--ink-2)}
+.dp>.badge{align-self:flex-start}
+.excl .no{color:var(--danger);display:flex;gap:6px;align-items:flex-start}
+.course-h h3{text-wrap:balance;margin:0;font-size:18px;line-height:26px;font-weight:650;letter-spacing:-.01em}
+.course-h p{text-wrap:pretty;margin:4px 0 0;font-size:13px;color:var(--muted)}
+.sections{list-style:none;margin:0;padding:12px;display:grid;gap:8px;align-content:start;flex:1;min-height:0;overflow:auto}
+.sec .badges{min-height:22px}
+.sec{width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;grid-template-columns:1fr auto;gap:4px 8px;transition:border-color .15s,background .15s,box-shadow .15s}
+.sec:hover{border-color:var(--line-strong);background:var(--accent)}
+.sec[aria-pressed="true"]{border-color:var(--primary);background:var(--primary-tint);box-shadow:0 0 0 1px var(--primary) inset}
+.sec[aria-pressed="true"]:focus-visible{box-shadow:0 0 0 1px var(--primary) inset,0 0 0 3px var(--ring)}
+.sec.is-plan{border-color:var(--inplan-line)}
+.sec .nm{font-weight:650;font-size:15px}
+.sec .seats{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:4px;justify-self:end}
+.sec .tm{grid-column:1/-1;font-size:13px;color:var(--ink-2)}
+.badges{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;line-height:16px;font-weight:550;border-radius:999px;padding:2px 8px;border:1px solid;white-space:nowrap}
+.badge svg.i{width:12px;height:12px;stroke-width:2.25}
+.b-danger{color:var(--danger);background:var(--danger-tint);border-color:var(--danger-line)}
+.b-muted{color:var(--muted);background:var(--surface-2);border-color:var(--line)}
+.b-plan{color:var(--inplan);background:var(--inplan-tint);border-color:var(--inplan-line)}
+.b-opt{color:var(--primary);background:var(--primary-tint);border-color:var(--primary-line)}
+.b-warn{color:var(--warn);background:var(--warn-tint);border-color:#EED79A}
+.sec.is-full .nm,.sec.is-full .tm{color:var(--muted)}
+
+/* ---------- centre: timetable ---------- */
+.tt-head{display:flex;align-items:center;gap:16px;padding:12px 16px 10px}
+.tt-head h2{font-size:18px;font-weight:650;margin:0}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-left:auto}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:16px;height:12px;border-radius:3px;display:inline-block}
+.sw-planned{background:var(--planned);border:1px solid var(--line-strong)}
+.sw-locked{background:var(--locked)}
+.sw-preview{background:#fff;border:2px dashed var(--primary)}
+.sw-plan{background:var(--inplan-tint);border:1px solid var(--inplan)}
+.sw-overlap{background:var(--danger-tint);border:2px solid var(--danger)}
+/* the status slot is always 44px tall, so starting or ending a preview never moves the week below it */
+.statusbar{flex:none;margin:0 16px 10px;border:1px solid var(--primary-line);background:var(--primary-tint);border-radius:8px;height:44px;font-size:13px;color:var(--ink);transition:background-color .22s var(--ease),border-color .22s var(--ease),color .22s}
+.statusbar .sb-in{height:100%;display:flex;align-items:center;gap:10px;padding:0 6px 0 12px;min-width:0}
+.ready .statusbar .sb-in{animation:rise .24s var(--ease)}
+.statusbar .sb-in>span:first-of-type{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.statusbar.danger{border-color:var(--danger-line);background:var(--danger-tint)}
+.statusbar.idle{border-color:var(--line);background:var(--surface-2);color:var(--muted)}
+.statusbar.idle strong{color:var(--ink-2)}
+.statusbar.inplan{border-color:var(--inplan-line);background:var(--inplan-tint)}
+.statusbar.inplan svg.i{color:var(--inplan)}
+.statusbar strong{font-weight:650}
+.statusbar .grow{flex:1}
+.statusbar .xbtn:hover{background:rgba(22,35,56,.07)}
+
+.grid-wrap{padding:0 16px 18px;flex:1;min-height:0;display:flex;flex-direction:column}
+.ledger{margin-bottom:10px;flex:none}
+.ledger-sum{display:flex;align-items:baseline;gap:10px;margin:0 0 8px;font-size:13px;color:var(--muted)}
+.ledger-sum .lt{font-weight:600;color:var(--ink-2)}
+.ledger-sum .big{font-size:20px;line-height:24px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+.ledger-sum .big .to{color:var(--primary)}
+.lrow{display:grid;grid-template-columns:52px repeat(5,1fr);margin-bottom:3px}
+.lrow .lab{font-size:12px;color:var(--muted);text-align:right;padding-right:8px;line-height:20px}
+.lc{height:20px;margin:0 4px;border-radius:4px;display:flex;align-items:center;justify-content:center;transition:background .3s var(--ease),color .3s}
+.lc.free{background:var(--inplan-tint);color:var(--inplan)}
+.lc.busy{background:var(--planned)}
+.lc.closes{background:var(--primary);color:#fff;animation:cell .45s var(--ease)}
+.lc.opens{background:var(--inplan);color:#fff;animation:cell .45s var(--ease)}
+@keyframes cell{0%{transform:scaleY(.35);opacity:.4}60%{transform:scaleY(1.12)}100%{transform:none;opacity:1}}
+svg.i.xs{width:12px;height:12px;stroke-width:2.5}
+.days{flex:none;display:grid;grid-template-columns:52px repeat(5,1fr);border-bottom:1px solid var(--line)}
+.days div{font-size:13px;font-weight:600;padding:6px 8px;color:var(--ink-2)}
+/* the grid takes whatever height the panel leaves; hours and blocks are placed in percent of the 08:00–18:00 day */
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:52px repeat(5,1fr);position:relative}
+.hours{position:relative}
+.hours span{position:absolute;right:8px;font-size:12px;line-height:16px;color:var(--muted);transform:translateY(-50%)}
+.hours span:first-child{transform:translateY(-2px)}
+.col{position:relative;border-left:1px solid var(--line);background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% 10%;border-bottom:1px solid var(--line)}
+.col.today{background-color:#FBFCFE}
+.blk{position:absolute;left:4px;right:4px;border-radius:6px;padding:5px 8px;overflow:hidden;font-size:12px;line-height:16px;transition:background-color .25s var(--ease),border-color .25s var(--ease),color .25s,box-shadow .18s}
+.blk .t1{font-size:13px;font-weight:650;line-height:17px;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk .t2{white-space:nowrap}
+.blk .tag{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:600;line-height:16px;white-space:nowrap;overflow:hidden}
+.blk.planned{background:var(--planned);color:var(--ink-2)}
+.blk.locked{background:var(--locked);color:#fff}
+.blk.locked .t2{color:#D5DDE8}
+.blk.preview{background:rgba(255,255,255,.92);border:2px dashed var(--primary);color:var(--primary);animation:ghost .22s var(--ease)}
+.blk.preview .t1{color:var(--ink)}
+.blk.plan{background:var(--inplan-tint);border:1px solid var(--inplan);color:var(--inplan)}
+.blk.plan .t1{color:#05452C}
+.blk.hover{background:rgba(232,238,252,.85);border:2px dotted var(--primary);color:var(--primary);animation:ghost .18s var(--ease);z-index:2}
+.blk.ovpv{background:repeating-linear-gradient(135deg,var(--danger-tint) 0 5px,#fff 5px 9px);border:2px solid var(--danger);color:var(--danger);padding:3px 7px;z-index:2}
+.blk.ovpv .t1{color:var(--danger)}
+.blk.sbs-l{right:calc(50% + 1px);padding:4px 6px}
+.blk.sbs-r{left:calc(50% + 1px);padding:3px 5px}
+.ovchip{position:absolute;left:4px;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:650;color:var(--danger);background:#fff;border:1px solid var(--danger-line);border-radius:999px;padding:1px 8px;z-index:3;white-space:nowrap}
+.blk.overlap .row{display:flex;align-items:center;gap:5px;color:var(--ink);font-weight:600;white-space:nowrap;line-height:16px}
+.blk.overlap .row.h{color:var(--danger)}
+.blk.overlap .row .lk{color:var(--locked)}
+.blk.removed{background:repeating-linear-gradient(135deg,#fff 0 5px,var(--surface-2) 5px 9px);border:1px dashed var(--line-strong);color:var(--muted)}
+@keyframes ghost{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ---------- right: decision panel ---------- */
+.degree{border-bottom:1px solid var(--line)}
+.degree>button{width:100%;background:none;border:0;padding:12px 16px 10px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;text-align:left}
+.degree .val{grid-column:1;grid-row:2}
+.degree .chev{grid-column:2;grid-row:1/3}
+.degree>button:hover{background:var(--surface-2)}
+.degree .lbl{font-size:13px;color:var(--muted)}
+.degree .val{font-size:13px;font-weight:600}
+.degree .chev{transition:transform .2s var(--ease);color:var(--muted)}
+.degree[data-open="true"] .chev{transform:rotate(180deg)}
+.bar{height:6px;border-radius:999px;background:var(--planned);display:flex;overflow:hidden;margin:0 16px 0}
+.bar i{display:block;height:100%}
+.bar .done{background:var(--primary)}
+.bar .plan{background:repeating-linear-gradient(135deg,var(--inplan) 0 4px,#3E9A6C 4px 7px)}
+.bar .pv{background:repeating-linear-gradient(135deg,var(--primary-line) 0 4px,#fff 4px 7px)}
+.degree .more{padding:10px 16px 14px;font-size:13px;color:var(--muted)}
+.dp{padding:16px;display:flex;flex-direction:column;gap:14px;flex:1;min-height:0;overflow:auto}
+.ready .dp{animation:viewin .24s var(--ease)}
+.dp h2{margin:0;font-size:20px;line-height:28px;font-weight:650;letter-spacing:-.01em}
+.dp h2.danger{color:var(--danger)}
+.dp h2.ok{color:var(--inplan)}
+.dp p{margin:0;color:var(--ink-2)}
+.dp .muted{color:var(--muted);font-size:13px}
+.fact{display:grid;gap:2px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+.fact .k{font-size:12px;color:var(--muted);font-weight:500}
+.fact .v{font-size:15px;font-weight:600}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13px}
+.checks li{display:flex;gap:8px;align-items:center}
+.checks .ok{color:var(--inplan)}
+.checks .no{color:var(--danger)}
+.checks .warn{color:var(--warn)}
+.t-warn{color:var(--warn);font-weight:600}
+.dp .sub-h{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.change{display:grid;gap:6px;font-size:13px}
+.change .r{display:grid;grid-template-columns:72px 1fr;gap:8px}
+.change .r b{font-weight:600}
+.change .gain{color:var(--inplan)}
+.change .lose{color:var(--danger)}
+.dp .actions{margin-top:auto;display:grid;gap:8px}
+.why{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:flex-start}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;counter-increment:s}
+.steps li::before{content:counter(s);width:28px;height:28px;border-radius:999px;background:var(--primary-tint);color:var(--primary);font-weight:650;font-size:13px;display:grid;place-items:center}
+.steps .st{font-weight:600}
+.steps .sd{font-size:13px;color:var(--muted)}
+.flow{list-style:none;margin:0;padding:0;display:grid}
+.flow li{position:relative;display:grid;grid-template-columns:28px 1fr;gap:12px;padding-bottom:16px}
+.flow li:last-child{padding-bottom:0}
+.flow li:not(:last-child)::before{content:"";position:absolute;left:13px;top:24px;bottom:4px;width:1px;background:var(--line-strong)}
+.flow .sw{width:28px;height:18px;margin-top:1px}
+.flow b{display:block;font-weight:600;color:var(--ink)}
+.flow span{display:block;font-size:13px;color:var(--muted)}
+.sw-option{background:var(--primary-tint);border:1px solid var(--primary-line)}
+
+/* ---------- overlays ---------- */
+.scrim{position:fixed;inset:0;background:rgba(22,35,56,.45);z-index:20;animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0}}
+/* Sheet (help): slides in from the right edge */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:460px;background:var(--surface);border-left:1px solid var(--line);z-index:21;box-shadow:var(--shadow-3);display:flex;flex-direction:column;animation:sheet .34s var(--ease)}
+@keyframes sheet{from{translate:100% 0}}
+@keyframes slide{from{translate:16px 0;opacity:0}}
+/* overlays leave as gently as they arrive */
+.leaving{pointer-events:none}
+.scrim.leaving{animation:fade .16s ease-in reverse forwards}
+.dialog.leaving{animation:out .16s ease-in forwards}
+.drawer.leaving{animation:outR .2s ease-in forwards}
+@keyframes out{to{opacity:0;scale:.96}}
+@keyframes outR{to{translate:100% 0}}
+.ov-h{padding:24px 24px 8px;display:flex;align-items:flex-start;gap:12px}
+.drawer .ov-h,.drawer-in .ov-h{border-bottom:1px solid var(--line);padding-bottom:16px}
+.ov-h h2{margin:0;font-size:20px;line-height:28px;font-weight:650;letter-spacing:-.01em}
+.ov-h p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.ov-h .xbtn{margin:-4px -8px 0 auto}
+.ov-b{padding:16px 24px;overflow:auto;display:grid;gap:12px;align-content:start}
+.drawer .ov-b{padding-bottom:24px}
+.ov-b h3{margin:8px 0 0;font-size:14px;font-weight:650}
+.ov-b p{margin:0}
+.alt{border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;grid-template-columns:1fr auto;gap:6px 12px;transition:border-color .15s,box-shadow .15s}
+.alt:hover,.alt:focus-within{border-color:var(--primary-line);box-shadow:var(--shadow-1)}
+.alt .nm{font-weight:650;font-size:15px}
+.alt .tm{font-size:13px;color:var(--ink-2);white-space:nowrap}
+.alt .cost{grid-column:1/-1;font-size:13px;color:var(--ink-2);display:flex;gap:6px;align-items:flex-start}
+.alt .cost b{font-weight:600}
+.alt .badges{grid-column:1/-1;margin:0}
+.alt .go{grid-row:1/3;grid-column:2;align-self:start}
+.excl{border:1px solid var(--line);border-radius:8px;background:var(--surface-2);padding:12px 14px;display:grid;gap:4px;font-size:13px}
+.excl .nm{font-weight:650;font-size:14px;color:var(--ink-2)}
+.dialog{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-3);z-index:21;width:min(960px,calc(100vw - 64px));max-height:calc(100vh - 48px);display:flex;flex-direction:column;animation:pop .2s var(--ease)}
+.dialog.narrow{width:620px}
+@keyframes pop{from{opacity:0;scale:.96}}
+.ov-f{padding:12px 24px 24px;display:flex;align-items:center;gap:8px}
+.ov-f .grow{flex:1}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.mini-card{border:1px solid var(--line);border-radius:8px;padding:12px}
+.mini-card .cap{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.mini-card .cap .k{font-size:12px;color:var(--muted);font-weight:600;text-transform:none}
+.mini-card .cap .v{font-weight:650}
+.mini-card .cap .tm{font-size:13px;color:var(--ink-2);margin-left:auto}
+.mini{display:grid;grid-template-columns:36px repeat(5,1fr)}
+.mini .dh{font-size:12px;font-weight:600;color:var(--muted);padding:0 4px 4px}
+.mini .hrs{position:relative}
+.mini .hrs span{position:absolute;right:6px;font-size:12px;color:var(--muted);transform:translateY(-50%)}
+.mini .mc{position:relative;border-left:1px solid var(--line);height:calc(28px * 10);background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% 28px}
+.mini .mb{position:absolute;left:2px;right:2px;border-radius:4px;padding:2px 5px;font-size:12px;line-height:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mini .mb.hi,.mini .mb.ov{padding:2px 4px;letter-spacing:-.01em}
+.mini .mb.planned{background:var(--planned);color:var(--ink-2)}
+.mini .mb.locked{background:var(--locked);color:#fff}
+.mini .mb.plan{background:var(--inplan-tint);color:#05452C;box-shadow:inset 0 0 0 1px var(--inplan)}
+.mini .mb.hi{background:var(--primary);color:#fff;font-weight:600}
+.mini .mb svg.i{width:11px;height:11px;vertical-align:-1px}
+.mini .mb.ov{background:var(--danger-tint);color:var(--danger);border:1.5px solid var(--danger);font-weight:600}
+.gl{display:grid;grid-template-columns:120px 1fr;gap:8px 12px;font-size:14px;margin-top:4px}
+.gl dt{font-weight:650}
+.gl dd{margin:0;color:var(--ink-2)}
+.gl .g{color:var(--inplan)}
+.gl .l{color:var(--danger)}
+.note{border-radius:8px;background:var(--primary-tint);padding:12px 14px;font-size:13px;color:var(--ink-2);display:flex;gap:10px}
+.note b{color:var(--ink)}
+.note.warn{background:var(--warn-tint);color:#5E3E00}
+table.list{width:100%;border-collapse:collapse;font-size:14px}
+table.list td{padding:9px 4px;border-bottom:1px solid var(--line)}
+table.list td:last-child{text-align:right;color:var(--ink-2)}
+table.list tr.new td{background:var(--inplan-tint)}
+table.list tr.new td:first-child{padding-left:10px;border-radius:6px 0 0 6px}
+table.list tr.new td:last-child{padding-right:10px;border-radius:0 6px 6px 0}
+
+/* ---------- options & compare ---------- */
+.opt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.opt{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-1);padding:16px;display:flex;flex-direction:column;gap:12px;transition:border-color .15s,box-shadow .15s}
+.opt .acts{margin-top:auto}
+.opt .top-r .sub{line-height:20px;display:flex;align-items:center}
+.opt .sub .badge{margin-left:6px;padding:0 8px;line-height:16px;vertical-align:0}
+.opt.sel{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.opt .top-r{display:flex;align-items:flex-start;gap:10px}
+.opt h3{margin:0;font-size:16px;font-weight:650}
+.opt .sub{font-size:13px;color:var(--muted)}
+.chk{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:550;margin-left:auto;cursor:pointer;user-select:none}
+.chk input{appearance:none;-webkit-appearance:none;flex:none;width:16px;height:16px;margin:0;border:1px solid var(--line-strong);border-radius:4px;background:var(--surface) center/12px 12px no-repeat;box-shadow:var(--shadow-xs);cursor:pointer;transition:background-color .15s,border-color .15s}
+.chk:hover input:not(:checked){border-color:var(--muted)}
+.chk input:checked{background-color:var(--primary);border-color:var(--primary);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
+.opt .acts{display:flex;gap:4px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.empty{background:var(--surface);border:1px dashed var(--line-strong);border-radius:var(--radius);padding:48px;display:grid;justify-items:center;text-align:center;gap:10px}
+.empty h2{margin:0;font-size:18px}
+.empty p{margin:0;color:var(--muted);max-width:52ch}
+.cmpbar{position:sticky;bottom:0;margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-2);padding:12px 16px;display:flex;align-items:center;gap:12px}
+.cmpbar .grow{flex:1}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cmp .col-c{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;display:grid;gap:12px;box-shadow:var(--shadow-1)}
+.cmp .col-c.chosen{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.cmp h2{margin:0;font-size:18px;font-weight:650}
+.choose[aria-pressed="true"]{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* ---------- toast, coach, help ---------- */
+.toast.leaving{animation:toastout .16s ease-in forwards;pointer-events:none}
+@keyframes toastout{to{opacity:0;transform:translateY(6px)}}
+/* Toast (Sonner anatomy): icon · message · action · close, countdown hairline along the foot */
+.toast{position:fixed;left:50%;translate:-50% 0;bottom:24px;z-index:30;width:400px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-2);padding:10px 8px 10px 14px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:550;overflow:hidden;animation:toastin .32s var(--ease)}
+@keyframes toastin{from{opacity:0;transform:translateY(12px) scale(.98)}}
+.toast .t-ic{display:grid;place-items:center;color:var(--inplan)}
+.toast .t-ic.warn{color:var(--warn)}
+.toast .t-ic.neutral{color:var(--muted)}
+.toast .t-msg{flex:1;min-width:0}
+.toast .tbar{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--planned)}
+.toast .tbar i{display:block;height:100%;background:var(--primary-line);transform-origin:left}
+/* first-preview tip lives in the decision panel, where the choice is made, instead of pushing the week down */
+.coach{background:var(--ink);color:#fff;border-radius:8px;padding:12px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:start;font-size:13px;animation:rise .24s var(--ease)}
+.coach svg.i{margin-top:2px}
+.coach .btn{grid-column:2;justify-self:start;min-height:30px;margin-top:4px;color:#fff;border-color:rgba(255,255,255,.35);background:transparent}
+.coach .btn:hover{background:rgba(255,255,255,.08)}
+.help-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:s}
+.help-steps li{display:grid;grid-template-columns:28px 1fr;gap:10px;counter-increment:s}
+.help-steps li::before{content:counter(s);width:28px;height:28px;border-radius:999px;background:var(--primary-tint);color:var(--primary);font-weight:650;display:grid;place-items:center;font-size:13px}
+.gloss{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;font-size:13px}
+.gloss .sw{width:28px;height:18px}
+.gloss kbd{justify-self:start}
+kbd{display:inline-flex;align-items:center;justify-content:center;gap:2px;min-width:20px;height:20px;padding:0 5px;border-radius:4px;background:var(--planned);color:var(--ink-2);font:550 12px/1 var(--font);white-space:nowrap}
+/* Command palette (course search) */
+.dialog.cmd{width:580px;top:14vh;transform:translateX(-50%);overflow:hidden}
+.cmd-in{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px 0 16px;border-bottom:1px solid var(--line);color:var(--muted)}
+.cmd-input{flex:1;min-width:0;height:100%;border:0;outline:none;background:none;font-size:15px;color:var(--ink)}
+.cmd-input:focus-visible{box-shadow:none}
+.cmd-input::placeholder{color:#6B7A8C}
+.cmd-list{list-style:none;margin:0;padding:6px;max-height:320px;overflow:auto}
+.cmd-g{padding:8px 10px 4px;font-size:12px;font-weight:550;color:var(--muted)}
+.cmd-item{display:grid;grid-template-columns:72px 1fr auto;align-items:center;gap:12px;padding:10px;border-radius:6px;cursor:pointer}
+.cmd-item[aria-selected="true"]{background:var(--accent)}
+.cmd-item .code{font-size:13px}
+.cmd-item .t{font-weight:550;color:var(--ink)}
+.cmd-item .s{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.cmd-item .s.t-plan{color:var(--inplan)}
+.cmd-empty{padding:32px 12px;text-align:center;color:var(--muted)}
+.cmd-f{display:flex;align-items:center;gap:16px;padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.cmd-f span{display:inline-flex;align-items:center;gap:4px}
+.cmd-f .end{margin-left:auto}
+
+/* Tooltip */
+.tip{position:fixed;z-index:40;max-width:260px;background:var(--ink);color:#fff;font-size:12px;line-height:16px;font-weight:500;padding:6px 10px;border-radius:6px;pointer-events:none;animation:tipin .14s var(--ease)}
+.tip::after{content:"";position:absolute;left:var(--ax,50%);bottom:-4px;width:8px;height:8px;background:inherit;border-radius:1px;transform:translateX(-50%) rotate(45deg)}
+.tip[data-side="bottom"]::after{top:-4px;bottom:auto}
+@keyframes tipin{from{opacity:0;scale:.96}}
+.foot{font-size:12px;color:var(--muted);margin-top:16px;display:flex;gap:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-cols" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></symbol>
+    <symbol id="i-replace" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M8 16H3v5"/></symbol>
+  </defs>
+</svg>
+
+<header class="top" id="top"></header>
+<main class="page" id="main" tabindex="-1"></main>
+<div id="overlay"></div>
+<div id="toast-root"></div>
+<div class="sr-only" id="live" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+'use strict';
+/* ================= sample data (synthetic, for the prototype) =================
+   Course codes and titles follow the CUHK-SZ undergraduate catalogue style. Sections, meeting
+   times, seats and requirement counts are sample values, not the real timetable. */
+const DAYS=['Mon','Tue','Wed','Thu','Fri'];
+const DAYS_LONG=['Monday','Tuesday','Wednesday','Thursday','Friday'];
+const T=(h,m)=>h*60+m;
+const BASE=[
+  {code:'CSC4130',title:'Human-Machine Interaction',m:[[0,T(8,30),T(9,50)],[2,T(8,30),T(9,50)]]},
+  {code:'CSC3170',title:'Database System',locked:true,m:[[0,T(10,30),T(11,50)],[3,T(10,30),T(11,50)]]},
+  {code:'ENG2001',title:'',m:[[1,T(15,30),T(16,50)]]},
+  {code:'CEC3000',title:'',m:[[2,T(15,30),T(16,50)]]},
+  {code:'GEA2000',title:'',m:[[4,T(13,30),T(14,50)]]},
+];
+// two 80-minute meetings a week, the usual CUHK-SZ lecture pattern
+const M=(d1,d2,h,m)=>[[d1,T(h,m),T(h,m)+80],[d2,T(h,m),T(h,m)+80]];
+// sections: id -> [seats, meetings]
+const COURSES={
+  CSC3150:{title:'Operating Systems',req:'Systems elective',done:1,need:2,
+    sections:{A:[6,M(1,3,13,30)],B:[3,M(2,4,10,30)],C:[4,M(0,2,10,30)],D:[2,[[1,T(9,0),T(10,20)],[4,T(9,0),T(10,20)]]],E:[0,M(0,4,15,30)]}},
+  CSC3100:{title:'Data Structures',req:'Major required',done:4,need:6,
+    sections:{A:[12,M(0,2,13,30)],B:[5,M(1,3,10,30)],C:[8,M(1,3,15,30)]}},
+  CSC3050:{title:'Computer Architecture',req:'Major required',done:4,need:6,
+    sections:{A:[2,M(0,3,13,30)],B:[10,M(2,4,15,30)]}},
+  CSC4001:{title:'Software Engineering',req:'Major elective',done:2,need:4,
+    sections:{A:[15,M(1,3,8,30)],B:[0,M(0,2,10,30)],C:[6,M(2,4,13,30)]}},
+  CSC3180:{title:'Fundamentals of Artificial Intelligence',req:'Major elective',done:2,need:4,
+    sections:{A:[4,M(0,2,15,30)],B:[9,M(1,4,10,30)]}},
+  CSC4120:{title:'Design and Analysis of Algorithms',req:'Major elective',done:2,need:4,
+    sections:{A:[3,M(1,3,13,30)],B:[11,M(0,3,15,30)]}},
+  MAT2040:{title:'Linear Algebra',req:'School package',done:3,need:4,
+    sections:{A:[20,M(0,2,13,30)],B:[7,M(1,3,10,30)]}},
+  STA2001:{title:'Probability and Statistics I',req:'School package',done:3,need:4,
+    sections:{A:[6,M(2,4,8,30)],B:[14,M(1,3,15,30)],C:[1,M(0,3,13,30)]}},
+  DDA3020:{title:'Machine Learning',req:'Free elective',done:0,need:2,
+    sections:{A:[0,M(1,3,8,30)],B:[8,M(2,4,10,30)]}},
+};
+// every section has one global key, e.g. "CSC3100-A"
+const SECTIONS={};
+for(const [code,c] of Object.entries(COURSES)){c.code=code;c.ids=Object.keys(c.sections);
+  for(const id of c.ids){const [seats,m]=c.sections[id];SECTIONS[code+'-'+id]={key:code+'-'+id,code,id,seats,m};}}
+const FIRST_COURSE='CSC3150';
+const SIS={window:'2026.11.18 09:00 – 2026.11.25 17:00',opens:'2026.11.18 at 09:00'};
+const HALF=[['morning',T(8,0),T(12,30)],['afternoon',T(12,30),T(18,0)]];
+const MAX_OPTIONS=3;
+
+/* ================= state ================= */
+const KEY='planplayground-v4-courses';
+// plan: one section key per course code. history: [{code, prev}] so each acceptance can be undone.
+const DEFAULT={plan:{},history:[],preview:null,hover:null,options:[],optSeq:0,view:'workspace',sel:[],chosen:null,active:FIRST_COURSE,
+  drawer:false,swap:null,review:null,help:false,search:false,course:null,degreeOpen:false,tipSeen:false,updatedAt:null};
+let S=load();
+let toast=null,toastTimer=null,toastStart=0,toastLeft=0;
+const stack=[]; // overlay trigger stack for focus return
+
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&typeof v==='object'){
+  const st=Object.assign({},DEFAULT,v,{drawer:false,swap:null,review:null,help:false,search:false,hover:null});
+  st.plan=Object.fromEntries(Object.entries(st.plan&&typeof st.plan==='object'?st.plan:{}).filter(([c,k])=>SECTIONS[k]&&SECTIONS[k].code===c));
+  st.options=(st.options||[]).filter(o=>SECTIONS[o.sec]);st.history=(st.history||[]).filter(h=>COURSES[h.code]);
+  if(!COURSES[st.active])st.active=FIRST_COURSE;if(st.preview&&!SECTIONS[st.preview])st.preview=null;return st;}}catch(e){}
+  return Object.assign({},DEFAULT);}
+function save(){try{const {plan,history,options,optSeq,tipSeen,updatedAt,active}=S;localStorage.setItem(KEY,JSON.stringify({plan,history,options,optSeq,tipSeen,updatedAt,active}));}catch(e){}}
+
+/* ================= helpers ================= */
+const pad=n=>String(n).padStart(2,'0');
+const hm=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+const span=(a,b)=>hm(a)+'–'+hm(b);
+const ic=(n,c='')=>`<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const codeOf=k=>SECTIONS[k].code;
+const sid=k=>SECTIONS[k].id;
+const fullName=k=>`${SECTIONS[k].code} Section ${SECTIONS[k].id}`;
+const planOf=code=>S.plan[code]||null;
+const inPlan=k=>!!k&&S.plan[SECTIONS[k].code]===k;
+const firstSecFid=()=>`sec-${S.active}-${COURSES[S.active].ids[0]}`;
+function secTimes(k){const s=SECTIONS[k];const d=s.m.map(x=>DAYS[x[0]]).join(' / ');return d+' · '+span(s.m[0][1],s.m[0][2]);}
+function secDaysLong(k){return SECTIONS[k].m.map(x=>DAYS_LONG[x[0]]).join(' and ');}
+const overl=(a,b)=>a[0]===b[0]&&a[1]<b[2]&&b[1]<a[2];
+// the week as a list of {m: meeting, c: who meets}
+const baseEntries=()=>BASE.flatMap(c=>c.m.map(m=>({m,c})));
+function planEntries(except){const w=[];for(const [code,k] of Object.entries(S.plan)){if(code===except)continue;const s=SECTIONS[k];
+  s.m.forEach(m=>w.push({m,c:{code,title:COURSES[code].title,key:k,sec:s.id,inplan:true}}));}return w;}
+const weekWithout=code=>[...baseEntries(),...planEntries(code)];
+// the week if section x were taken (replacing that course's planned section); x=null is the current plan
+function weekWith(x){if(!x)return weekWithout(null);const s=SECTIONS[x];
+  return [...weekWithout(s.code),...s.m.map(m=>({m,c:{code:s.code,title:COURSES[s.code].title,key:x,sec:s.id,cand:true}}))];}
+// overlaps with locked and planned classes and with other courses' planned sections
+function overlapsOf(k){const s=SECTIONS[k];const others=weekWithout(s.code);const out=[];
+  s.m.forEach(mm=>others.forEach(e=>{if(overl(mm,e.m))out.push({course:e.c,meet:mm,with:e.m});}));return out;}
+const clashName=o=>o.course.locked?'locked '+o.course.code:o.course.code+(o.course.sec?' Section '+o.course.sec:'');
+function eligible(k){return SECTIONS[k].seats>0&&overlapsOf(k).length===0;}
+function halfOf(w){const out=[];for(let d=0;d<5;d++)for(const h of HALF){out.push(w.some(e=>e.m[0]===d&&e.m[1]<h[2]&&h[1]<e.m[2]));}return out;}
+const halfState=x=>halfOf(weekWith(x)); // 10 booleans, busy
+const halfName=i=>DAYS[Math.floor(i/2)]+' '+HALF[i%2][0];
+function diffHalf(from,to){const a=halfState(from),b=halfState(to);const closes=[],opens=[];a.forEach((v,i)=>{if(!v&&b[i])closes.push(i);if(v&&!b[i])opens.push(i);});return {a,b,closes,opens};}
+// half-days a section takes compared with the week without that course at all
+function takesOf(k){const a=halfOf(weekWithout(codeOf(k))),b=halfState(k);return a.map((v,i)=>!v&&b[i]?i:null).filter(v=>v!==null);}
+const freeList=x=>halfState(x).map((v,i)=>v?null:i).filter(v=>v!==null);
+function listNames(ix){if(!ix.length)return 'none';return ix.map(halfName).join(', ');}
+function optName(o){return 'Option '+o.n+' · '+fullName(o.sec);}
+function nowLabel(ts){if(!ts)return '';const d=new Date(ts);return 'today at '+pad(d.getHours())+':'+pad(d.getMinutes());}
+function announce(t){const el=document.getElementById('live');el.textContent='';setTimeout(()=>el.textContent=t,30);}
+
+/* ================= actions ================= */
+function set(p,focus){Object.assign(S,p);save();render(focus);}
+const A={
+  preview(k){
+    if(S.preview===k){A.closePreview();return;}
+    set({preview:k,active:codeOf(k),course:null,view:'workspace',drawer:false,hover:null});
+    const ov=overlapsOf(k);announce(`Previewing ${fullName(k)}, ${secTimes(k)}. ${ov.length?'Overlaps '+clashName(ov[0])+'.':SECTIONS[k].seats===0?'Section is full.':'Not in your plan.'}`);
+  },
+  closePreview(){const was=S.preview;set({preview:null},was?'sec-'+was:null);announce('Preview closed. Your timetable is unchanged.');},
+  saveOption(k){
+    k=k||S.preview;if(!k)return;
+    const dup=S.options.find(o=>o.sec===k);
+    if(dup){showToast(`${fullName(k)} is already saved as Option ${dup.n}.`);return;}
+    if(S.options.length>=MAX_OPTIONS){showToast(`You already have ${MAX_OPTIONS} options. Replace or delete one in Options.`,{label:'Open Options',fn:()=>A.tab('options')});return;}
+    const n=S.optSeq+1;const o={id:'o'+n,n,sec:k,at:Date.now()};
+    set({options:[...S.options,o],optSeq:n});
+    showToast(`Saved as ${optName(o)}`,{label:'View options',fn:()=>A.tab('options')});
+    announce(`Saved as ${optName(o)}. You are still in the workspace.`);
+  },
+  use(k,from){closeOverlays();set({review:{sec:k||S.preview,back:from||null}},'rv-accept');},
+  alts(){set({drawer:true},'dr-close');},
+  closeDrawer(){set({drawer:false,hover:null},S.preview?'dp-alts':firstSecFid());},
+  hover(k){if(S.hover!==k){S.hover=k;render();}},
+  unhover(){if(S.hover){S.hover=null;render();}},
+  swap(to){set({drawer:false,hover:null,swap:{to}},'sw-use');},
+  swapBack(){set({swap:null,drawer:true},'dr-close');},
+  closeSwap(){set({swap:null});},
+  reviewBack(){const b=S.review&&S.review.back;const sec=S.review.sec;S.review=null;
+    if(b==='swap'){set({swap:{to:sec}},'sw-use');}else if(b==='compare'){set({view:'compare'});}else set({});},
+  accept(){
+    const r=S.review;if(!r)return;const code=codeOf(r.sec);const prev=planOf(code);
+    set({history:[...S.history,{code,prev,at:Date.now()}],plan:{...S.plan,[code]:r.sec},active:code,review:null,swap:null,drawer:false,preview:null,view:'workspace',updatedAt:Date.now(),chosen:null,sel:[]},'main');
+    showToast(`Plan updated with ${fullName(r.sec)}`,{label:'Undo',fn:A.undo},true);
+    announce(`Plan updated. ${fullName(r.sec)} is in your plan. Undo is available. Next, register in SIS.`);
+  },
+  undo(){const h=[...S.history];const last=h.pop();if(!last)return;const plan={...S.plan};
+    if(last.prev)plan[last.code]=last.prev;else delete plan[last.code];
+    set({plan,history:h,active:last.code,updatedAt:Object.keys(plan).length?Date.now():null});hideToast();showToast('Change undone. Your previous plan is back.');announce('Change undone.');},
+  restore(){A.undo();},
+  tab(v){closeOverlays();set({view:v},'main');},
+  toggleSel(id){let s=[...S.sel];if(s.includes(id))s=s.filter(x=>x!==id);else{if(s.length>=2)s.shift();s.push(id);}set({sel:s});},
+  compare(){if(S.sel.length!==2)return;set({view:'compare',chosen:null},'main');},
+  choose(id){set({chosen:id});},
+  reviewChosen(){const o=S.options.find(o=>o.id===S.chosen);if(o)A.use(o.sec,'compare');},
+  openOption(id){const o=S.options.find(o=>o.id===id);if(!o)return;set({view:'workspace',preview:o.sec,active:codeOf(o.sec),course:null},'sec-'+o.sec);announce(`Showing ${optName(o)} on your timetable as a preview.`);},
+  replaceOption(id){const o=S.options.find(o=>o.id===id);if(!o||!S.preview)return;
+    if(S.options.some(x=>x.sec===S.preview&&x.id!==id)){showToast(`${fullName(S.preview)} is already saved.`);return;}
+    const old=o.sec;set({options:S.options.map(x=>x.id===id?{...x,sec:S.preview,at:Date.now()}:x)});showToast(`Option ${o.n} now holds ${fullName(S.preview)} (was ${fullName(old)}).`);},
+  deleteOption(id){const o=S.options.find(o=>o.id===id);if(!o)return;const before=[...S.options];
+    set({options:S.options.filter(x=>x.id!==id),sel:S.sel.filter(x=>x!==id)});
+    showToast(`Deleted ${optName(o)}`,{label:'Undo',fn:()=>{set({options:before});showToast('Option restored.');}});},
+  search(){S._q='';S._qi=0;set({search:true},'search-in');},
+  closeSearch(){set({search:false});},
+  // a course with sections becomes the active course; a fixed plan course opens its details
+  pickCourse(code){closeOverlays();
+    if(COURSES[code]){const keep=S.preview&&codeOf(S.preview)===code;
+      set({active:code,course:null,preview:keep?S.preview:null,view:'workspace'},S._fromChip?'chip-'+code:`sec-${code}-${COURSES[code].ids[0]}`);
+      announce(`${code} ${COURSES[code].title}: ${COURSES[code].ids.length} sections listed.`);}
+    else set({course:code,preview:null,view:'workspace'});},
+  help(){set({help:true},'help-close');},
+  closeHelp(){set({help:false});},
+  reset(){try{localStorage.removeItem(KEY);}catch(e){}S=Object.assign({},DEFAULT);hideToast();render('main');showToast('Sample data reset.');},
+  tipOk(){set({tipSeen:true});},
+  degree(){set({degreeOpen:!S.degreeOpen});},
+  sis(){const k=planOf(S.active);const c=COURSES[S.active];const html=`<!doctype html><meta charset=utf-8><title>Simulated SIS</title><body style="font:15px/1.5 system-ui;margin:0;background:#F4F6FA;color:#162338"><div style="max-width:640px;margin:64px auto;background:#fff;border:1px solid #DCE2EA;border-radius:10px;padding:32px"><p style="margin:0;color:#A62620;font-weight:600">Simulated SIS · part of the PlanPlayground prototype</p><h1 style="font-size:24px;margin:8px 0 16px">Course registration</h1><p>In the real Student Information System you would now request a seat in <b>${c.code} ${c.title}, Section ${k?sid(k):'–'}</b>.</p><p>Registration window (sample): <b>${SIS.window}</b>.</p><p style="color:#485B70">No registration happens in this prototype. Close this tab to return to PlanPlayground.</p></div>`;
+    const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));window.open(url,'_blank','noopener');},
+};
+function closeOverlays(){Object.assign(S,{drawer:false,swap:null,review:null,help:false,search:false,hover:null});}
+
+/* ================= toast ================= */
+function showToast(msg,action,long){
+  const kind=/already|Replace or delete/.test(msg)?'warn':/^Deleted/.test(msg)?'neutral':'ok';
+  hideToast();toast={msg,action,kind};toastLeft=long?10000:6000;toastStart=Date.now();renderToast();runToast();}
+function runToast(){clearTimeout(toastTimer);toastStart=Date.now();toastTimer=setTimeout(fadeToast,toastLeft);const bar=document.querySelector('.toast .tbar i');if(bar){bar.style.transition='none';bar.style.transform=`scaleX(${toastLeft/10000})`;requestAnimationFrame(()=>{bar.style.transition=`transform ${toastLeft}ms linear`;bar.style.transform='scaleX(0)';});}}
+function pauseToast(){if(!toast)return;clearTimeout(toastTimer);toastLeft=Math.max(1500,toastLeft-(Date.now()-toastStart));const bar=document.querySelector('.toast .tbar i');if(bar){const r=bar.getBoundingClientRect().width/bar.parentElement.getBoundingClientRect().width;bar.style.transition='none';bar.style.transform=`scaleX(${r})`;}}
+function fadeToast(){const el=document.querySelector('.toast');clearTimeout(toastTimer);if(!el||reduced()){hideToast();return;}const cur=toast;el.classList.add('leaving');setTimeout(()=>{if(toast===cur)hideToast();},170);}
+function hideToast(){clearTimeout(toastTimer);toast=null;renderToast();}
+function renderToast(){const r=document.getElementById('toast-root');
+  if(!toast){r.innerHTML='';return;}
+  const icon={ok:'check',warn:'alert',neutral:'info'}[toast.kind];
+  r.innerHTML=`<div class="toast" role="status" onmouseenter="pauseToast()" onmouseleave="runToast()" onfocusin="pauseToast()" onfocusout="runToast()">
+    <span class="t-ic ${toast.kind}">${ic(icon)}</span><span class="t-msg">${esc(toast.msg)}</span>
+    ${toast.action?`<button class="btn ${toast.action.label==='Undo'?'btn-primary':'btn-secondary'} btn-xs" data-act="toastAct">${toast.action.label==='Undo'?ic('undo','sm'):''}${esc(toast.action.label)}</button>`:''}
+    <button class="xbtn" data-act="toastClose" aria-label="Dismiss">${ic('x','sm')}</button>
+    <div class="tbar" aria-hidden="true"><i></i></div></div>`;}
+
+/* ================= DOM morph =================
+   Renders patch the live DOM instead of replacing it, so elements that stay keep their
+   focus, scroll and running transitions, and entrance animations play only for what is new.
+   Elements carrying data-k (or data-fid) are matched by key; others by position and tag. */
+const keyOf=n=>n.nodeType===1?(n.getAttribute('data-k')||n.getAttribute('data-fid')):null;
+const sameKind=(a,b)=>a.nodeType===b.nodeType&&a.nodeName===b.nodeName;
+function morph(el,html){const t=document.createElement('template');t.innerHTML=html;patchKids(el,t.content);}
+function patchKids(a,b){
+  const olds=[...a.childNodes],news=[...b.childNodes],keyed=new Map(),used=new Set();let p=0;
+  olds.forEach(n=>{const k=keyOf(n);if(k)keyed.set(k,n);});
+  news.forEach((nn,i)=>{
+    const k=keyOf(nn);let m=null;
+    if(k){m=keyed.get(k)||null;if(m&&(used.has(m)||!sameKind(m,nn)))m=null;}
+    else{while(p<olds.length&&(used.has(olds[p])||keyOf(olds[p])))p++;if(p<olds.length&&sameKind(olds[p],nn)){m=olds[p];p++;}}
+    const ref=a.childNodes[i]||null;
+    if(m){used.add(m);patchNode(m,nn);if(m!==ref)a.insertBefore(m,ref);}
+    else a.insertBefore(nn,ref);
+  });
+  while(a.childNodes.length>news.length)a.removeChild(a.lastChild);
+}
+function patchNode(a,b){
+  if(a.nodeType!==1){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return;}
+  for(const at of [...a.attributes])if(!b.hasAttribute(at.name))a.removeAttribute(at.name);
+  for(const at of [...b.attributes])if(a.getAttribute(at.name)!==at.value)a.setAttribute(at.name,at.value);
+  if(a.nodeName==='INPUT'){if(a.type==='checkbox')a.checked=b.hasAttribute('checked');else if(document.activeElement!==a)a.value=b.getAttribute('value')||'';}
+  patchKids(a,b);
+}
+const reduced=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ================= render ================= */
+function render(focusId){
+  const prevF=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.fid:null;
+  renderTop();renderMain();renderOverlay(prevF);
+  if(tipFor&&!document.contains(tipFor))hideTip();
+  const id=focusId||prevF;
+  if(id){const el=id==='main'?document.getElementById('main'):document.querySelector(`[data-fid="${id}"]`);if(el)el.focus({preventScroll:true});}
+}
+// the active-tab underline is rendered at its last position, then moved, so it slides instead of jumping
+const IND={x:0,w:0,live:false};let lastCount=null;
+function placeInd(){
+  const a=document.querySelector('.tab[aria-current="page"] .tl'),ind=document.querySelector('.tab-ind');if(!a||!ind)return;
+  const n=ind.parentElement.getBoundingClientRect(),r=a.getBoundingClientRect();
+  IND.x=Math.round(r.left-n.left);IND.w=Math.round(r.width);
+  ind.style.width=IND.w+'px';ind.style.transform=`translateX(${IND.x}px)`;
+  if(!IND.live)requestAnimationFrame(()=>requestAnimationFrame(()=>{IND.live=true;ind.classList.add('live');}));}
+addEventListener('resize',()=>{const ind=document.querySelector('.tab-ind');if(ind)ind.classList.remove('live');IND.live=false;placeInd();});
+if(document.fonts)document.fonts.ready.then(placeInd);
+function renderTop(){
+  const n=S.options.length,bump=lastCount!==null&&n>lastCount;lastCount=n;
+  morph(document.getElementById('top'),`
+  <div class="brand"><span class="mark" role="img" aria-label="PlanPlayground" data-tip="PlanPlayground"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1447C8"/><g fill="#fff"><rect x="8" y="7" width="7" height="10" rx="2"/><rect x="8" y="19" width="7" height="6" rx="2"/><rect x="17" y="7" width="7" height="5" rx="2"/></g><rect x="17.75" y="14.75" width="5.5" height="9.5" rx="1.5" fill="none" stroke="#fff" stroke-width="1.5"/></svg></span><h1>Course planning</h1></div>
+  <span class="pill">${ic('info','sm')}Planning tool · not registration</span>
+  <nav class="tabs" aria-label="Main">
+    <button class="tab" data-act="tab" data-arg="workspace" data-fid="tab-ws" ${S.view==='workspace'?'aria-current="page"':''}><span class="tl">Course workspace</span></button>
+    <button class="tab" data-act="tab" data-arg="options" data-fid="tab-opt" ${S.view!=='workspace'?'aria-current="page"':''}><span class="tl">Options<span class="count${n?' has':''}${bump?' bump':''}" data-k="cnt-${n}" aria-label="${n} saved">${n}</span></span></button>
+    <span class="tab-ind${IND.live?' live':''}" aria-hidden="true" style="width:${IND.w}px;transform:translateX(${IND.x}px)"></span>
+  </nav>
+  <span class="spacer"></span>
+  <span class="term"><b>Fall 2026</b>BS Computer Science<span class="badge b-muted" data-tip="Courses, seats and times are fixed sample values">Sample data</span></span>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="iconbtn ghost" data-act="help" data-fid="help-btn" aria-label="Help and glossary" data-tip="Help and glossary · ?">${ic('help','lg')}</button>`);
+  placeInd();
+}
+function renderMain(){
+  const html=S.view==='options'?viewOptions():S.view==='compare'?viewCompare():viewWorkspace();
+  morph(document.getElementById('main'),`<div class="view" data-k="v-${S.view}">${html}</div>`);
+  syncChips();
+}
+
+/* ----- workspace ----- */
+function viewWorkspace(){
+  return `<div class="ws">${leftCol()}${centreCol()}${S.drawer?drawerHTML():rightCol()}</div>`;
+}
+// course chips switch the list in one click; the active one stays scrolled into view
+A.chip=code=>{S._fromChip=true;A.pickCourse(code);S._fromChip=false;};
+let lastChip=null;
+function syncChips(){const ch=document.querySelector('.chip[aria-pressed="true"]');if(!ch||ch.dataset.arg===lastChip)return;lastChip=ch.dataset.arg;
+  const rail=ch.parentElement;const left=ch.offsetLeft-rail.clientWidth/2+ch.offsetWidth/2;rail.scrollTo({left:Math.max(0,left),behavior:reduced()?'auto':'smooth'});}
+function leftCol(){
+  const c=COURSES[S.active];const pk=planOf(c.code);
+  const items=c.ids.map(id=>{const k=c.code+'-'+id;
+    const s=SECTIONS[k];const ov=overlapsOf(k);const full=s.seats===0;const ip=pk===k;const opt=S.options.find(o=>o.sec===k);
+    const badges=[];
+    if(ip)badges.push(`<span class="badge b-plan">${ic('check','sm')}In my plan</span>`);
+    if(ov.length&&!ip)badges.push(`<span class="badge b-danger">${ic('alert','sm')}Overlaps ${ov[0].course.code} · ${DAYS[ov[0].meet[0]]}</span>`);
+    if(full)badges.push(`<span class="badge b-muted">Full</span>`);
+    if(!full&&s.seats<=3)badges.push(`<span class="badge b-warn">Only ${s.seats} left</span>`);
+    if(opt)badges.push(`<span class="badge b-opt">${ic('bookmark','sm')}Option ${opt.n}</span>`);
+    return `<li><button class="sec ${full?'is-full':''} ${ip?'is-plan':''}" data-act="preview" data-arg="${k}" data-fid="sec-${k}" aria-pressed="${S.preview===k}"
+      aria-label="${c.code} Section ${id}, ${secDaysLong(k)} ${span(s.m[0][1],s.m[0][2])}, ${full?'full':s.seats+' seats'}${ov.length&&!ip?', overlaps '+clashName(ov[0]):''}${ip?', in my plan':''}. ${S.preview===k?'Press again to close the preview.':'Press to preview.'}">
+      <span class="nm">Section ${id}</span><span class="seats">${ic('users','sm')}${full?'0 seats':s.seats+' seats'}</span>
+      <span class="tm">${secTimes(k)}</span><span class="badges">${badges.join('')}</span></button></li>`;}).join('');
+  const chips=Object.values(COURSES).map(x=>{const on=x.code===S.active;const p=planOf(x.code);
+    return `<button class="chip" data-act="chip" data-arg="${x.code}" data-fid="chip-${x.code}" aria-pressed="${on}" data-tip="${x.title}${p?' · Section '+sid(p)+' in my plan':''}">${p?ic('check','sm'):''}${x.code}</button>`;}).join('');
+  return `<section class="panel" aria-labelledby="lh">
+    <div class="panel-h"><h2 id="lh">Course search</h2></div>
+    <button class="search" data-act="search" data-fid="search-btn" aria-keyshortcuts="/">${ic('search')}<span>Search courses</span><kbd aria-hidden="true">/</kbd></button>
+    <div class="crs" role="group" aria-label="Courses with sections">${chips}</div>
+    <div class="course-h" data-k="ch-${c.code}"><h3><span class="code-inl">${c.code}</span>${c.title}</h3><p>${c.req} · ${c.ids.length} sections${pk?' · <b class="t-plan">Section '+sid(pk)+' in my plan</b>':''}</p></div>
+    <ul class="sections" data-k="secs-${c.code}" aria-label="${c.code} teaching sections">${items}</ul></section>`;
+}
+function blocksFor(day){
+  const pv=S.preview,hv=S.hover;const showPv=pv&&!inPlan(pv);const pvCode=pv?codeOf(pv):null;
+  const out=[];
+  // blocks are placed in percent of the 08:00–18:00 day, so the grid can take any height the viewport allows
+  const pct=a=>+((a-T(8,0))/600*100).toFixed(3);
+  const pos=(a,b)=>`top:calc(${pct(a)}% + 2px);height:calc(${+(pct(b)-pct(a)).toFixed(3)}% - 4px)`;
+  const ovIdx=new Set();
+  // overlap composites: the class already there on the left, the previewed section hatched on the right
+  if(showPv){overlapsOf(pv).forEach(o=>{if(o.meet[0]!==day)return;ovIdx.add(o.course.code+'|'+o.with[1]);
+    const t=span(Math.max(o.meet[1],o.with[1]),Math.min(o.meet[2],o.with[2]));const lk=o.course.locked,ip=o.course.inplan;
+    out.push(`<div class="blk ${lk?'locked':ip?'plan':'planned'} sbs-l" data-k="ovl-${o.course.code}-${o.with[1]}" style="${pos(o.with[1],o.with[2])}" data-tip="${clashName(o)}${o.course.title?' '+o.course.title:''} · ${lk?'locked':ip?'in my plan':'planned'} · ${span(o.with[1],o.with[2])}"><div class="t1">${lk?ic('lock','sm'):ip?ic('check','sm'):''}</div><div class="t2">${o.course.code.slice(3)}</div></div>`);
+    out.push(`<div class="blk ovpv sbs-r" data-k="ovr-${pv}-${o.meet[1]}" style="${pos(o.meet[1],o.meet[2])}" data-tip="${fullName(pv)} overlaps it ${t}"><div class="t1">${ic('alert','sm')}</div><div class="t2" style="font-weight:650">${sid(pv)}</div></div>`);});}
+  BASE.forEach(c=>c.m.forEach(m=>{if(m[0]!==day||ovIdx.has(c.code+'|'+m[1]))return;
+    out.push(`<div class="blk ${c.locked?'locked':'planned'}" data-k="b-${c.code}-${m[1]}" style="${pos(m[1],m[2])}" data-tip="${c.code}${c.title?' '+c.title:''} · ${c.locked?'locked · ':''}${DAYS[m[0]]} ${span(m[1],m[2])}">
+      ${c.locked?`<div class="tag">${ic('lock','sm')}<span class="tw">Locked</span></div>`:''}<div class="t1">${c.code}</div><div class="t2">${span(m[1],m[2])}</div></div>`);}));
+  // planned sections, one per course; the one a preview would replace is shown as replaced
+  for(const [code,k] of Object.entries(S.plan)){SECTIONS[k].m.forEach(m=>{if(m[0]!==day||ovIdx.has(code+'|'+m[1]))return;const replacing=showPv&&pvCode===code;
+    out.push(`<div class="blk ${replacing?'removed':'plan'}" data-k="p-${k}-${m[1]}" style="${pos(m[1],m[2])}" data-tip="${fullName(k)} · ${COURSES[code].title} · ${replacing?'would be replaced':'in my plan'}">
+      <div class="tag">${replacing?ic('replace','sm')+'<span class="tw">Replaced</span>':ic('check','sm')+'<span class="tw">In my plan</span>'}</div><div class="t1">${code} · ${sid(k)}</div><div class="t2">${span(m[1],m[2])}</div></div>`);});}
+  if(showPv){SECTIONS[pv].m.forEach(m=>{if(m[0]!==day)return;if(overlapsOf(pv).some(o=>o.meet===m))return;
+    out.push(`<div class="blk preview" data-k="pv-${pv}-${m[1]}" style="${pos(m[1],m[2])}" data-tip="${fullName(pv)} · ${COURSES[pvCode].title} · preview"><div class="tag">${ic('eye','sm')}<span class="tw">Preview</span></div><div class="t1">${pvCode} · ${sid(pv)}</div><div class="t2">${span(m[1],m[2])}</div></div>`);});}
+  if(hv&&hv!==pv){SECTIONS[hv].m.forEach(m=>{if(m[0]!==day)return;
+    out.push(`<div class="blk hover" data-k="hv-${hv}-${m[1]}" style="${pos(m[1],m[2])}"><div class="tag">${ic('swap','sm')}<span class="tw">Alternative</span></div><div class="t1">${codeOf(hv)} · ${sid(hv)}</div><div class="t2">${span(m[1],m[2])}</div></div>`);});}
+  return out.join('');
+}
+function ledgerHTML(){
+  const target=S.hover||S.preview;const changing=target&&!inPlan(target);
+  const base=halfState(null);const nxt=changing?halfState(target):base;
+  const rows=[0,1].map(k=>`<div class="lrow"><div class="lab">${k?'PM':'AM'}</div>${DAYS.map((d,di)=>{const i=di*2+k;const a=base[i],b=nxt[i];
+      const st=!a&&b?'closes':a&&!b?'opens':b?'busy':'free';
+      const word={free:'free',busy:'busy',closes:'would be taken',opens:'would be freed'}[st];
+      const icon={free:'check',closes:'minus',opens:'plus'}[st];
+      return `<div class="lc ${st}" data-tip="${halfName(i)} ${word}">${icon?ic(icon,'xs'):''}<span class="sr-only">${halfName(i)} ${word}</span></div>`;}).join('')}</div>`).join('');
+  const fa=base.filter(v=>!v).length,fb=nxt.filter(v=>!v).length;let sum;
+  if(changing){const df=diffHalf(null,target);
+    const words=[df.closes.length?'takes '+listNames(df.closes):'',df.opens.length?'frees '+listNames(df.opens):''].filter(Boolean).join(' · ')||'no change to your free half-days';
+    sum=`<span class="lt">Free half-days</span><span class="big">${fa}${fa!==fb?` <span class="to">→ ${fb}</span>`:''}</span><span>${words}</span>`;}
+  else sum=`<span class="lt">Free half-days</span><span class="big">${fa}</span><span>${listNames(freeList(null))}</span>`;
+  return `<div class="ledger" role="group" aria-label="Free half-days this week"><p class="ledger-sum">${sum}</p>${rows}</div>`;
+}
+function legendHTML(){
+  const items=[['planned','Planned'],['locked','Locked']];const pv=S.preview&&!inPlan(S.preview);
+  if(Object.keys(S.plan).length)items.push(['plan','In my plan']);
+  if(pv)items.push(['preview','Preview']);
+  if(pv&&overlapsOf(S.preview).length)items.push(['overlap','Overlap']);
+  return `<div class="legend" aria-label="Legend">${items.map(([k,l])=>`<span><i class="sw sw-${k}"></i>${l}</span>`).join('')}</div>`;
+}
+function statusBar(){
+  // one fixed 44px slot: idle, in-plan or preview content swaps inside it, the week below never moves
+  const pv=S.preview;
+  if(!pv||inPlan(pv)){const ks=Object.values(S.plan);
+    const inner=ks.length
+      ?`${ic('check')}<span><strong>Showing your plan</strong><span class="wide-only"> · ${ks.map(k=>codeOf(k)+' '+sid(k)).join(', ')}${S.updatedAt?', updated '+nowLabel(S.updatedAt):''}</span></span>`
+      :`${ic('eye')}<span><strong>No preview</strong><span class="wide-only"> · choose a section to see it on your week</span></span>`;
+    return `<div class="statusbar ${ks.length?'inplan':'idle'}" role="region" aria-label="Preview status"><div class="sb-in" data-k="sb-${ks.length?'plan':'idle'}">${inner}</div></div>`;}
+  const ov=overlapsOf(pv),full=SECTIONS[pv].seats===0;const rep=planOf(codeOf(pv));
+  const canUse=!ov.length&&!full;
+  return `<div class="statusbar ${ov.length?'danger':''}" role="region" aria-label="Preview status"><div class="sb-in" data-k="sb-${pv}">
+    ${ic(ov.length?'alert':'eye',)}<span><strong>Previewing ${fullName(pv)}</strong><span class="wide-only"> · ${ov.length?(ov[0].course.locked?'overlaps a locked class':'overlaps '+clashName(ov[0])):full?'section is full':rep?'would replace Section '+sid(rep):'not in your plan'}</span></span><span class="grow"></span>
+    ${canUse?`<button class="btn btn-secondary btn-sm" data-act="saveOption" data-fid="sb-save">${ic('bookmark','sm')}Save as option</button><button class="btn btn-primary btn-sm" data-act="use" data-fid="sb-use">Use this section</button>`:S.drawer?'':`<button class="btn btn-primary btn-sm" data-act="alts" data-fid="sb-alts">Find alternative sections</button>`}
+    <button class="xbtn" data-act="closePreview" data-fid="sb-close" aria-label="Close preview" data-tip="Close preview · Esc">${ic('x')}</button></div></div>`;
+}
+function coachHTML(){
+  return S.tipSeen?'':`<div class="coach" role="note">${ic('info','sm')}<span>Previews never change your plan. Save the week as an option to compare later, or use this section.</span><button class="btn btn-sm" data-act="tipOk" data-fid="tip-ok">Got it</button></div>`;
+}
+function dpKey(){
+  if(S.course)return 'c-'+S.course;
+  const pv=S.preview;if(pv&&!inPlan(pv))return 'pv-'+pv;
+  const pk=planOf(S.active);return pk?'plan-'+pk:'idle-'+S.active;
+}
+function srTable(){
+  const rows=weekWith(null).map(e=>[e.m[0],e.m[1],`${e.c.code}${e.c.sec?' Section '+e.c.sec:''}${e.c.title?' '+e.c.title:''}`,e.c.locked?'Locked':e.c.inplan?'In my plan':'Planned',e.m[2]]);
+  const pv=S.preview;if(pv&&!inPlan(pv))SECTIONS[pv].m.forEach(m=>rows.push([m[0],m[1],fullName(pv),overlapsOf(pv).some(o=>o.meet===m)?'Preview, overlaps a class':'Preview',m[2]]));
+  rows.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  return `<table class="sr-only"><caption>Your week</caption><thead><tr><th scope="col">Day</th><th scope="col">Time</th><th scope="col">Course</th><th scope="col">State</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${DAYS_LONG[r[0]]}</td><td>${span(r[1],r[4])}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table>`;
+}
+function centreCol(){
+  const hours=[];for(let i=0;i<=10;i++)hours.push(`<span style="top:${i*10}%">${pad(8+i)}:00</span>`);
+  return `<section class="panel" aria-labelledby="th">
+    <div class="tt-head"><h2 id="th">Weekly timetable</h2>${legendHTML()}</div>
+    ${statusBar()}
+    <div class="grid-wrap">
+      ${ledgerHTML()}
+      <div class="days" aria-hidden="true"><div></div>${DAYS.map(d=>`<div>${d}</div>`).join('')}</div>
+      <div class="grid" aria-hidden="true"><div class="hours">${hours.join('')}</div>${DAYS.map((d,i)=>`<div class="col">${blocksFor(i)}</div>`).join('')}</div>
+      ${srTable()}
+    </div></section>`;
+}
+function degreeHTML(){
+  const c=COURSES[S.active];const pk=planOf(c.code);
+  const pv=S.preview&&!inPlan(S.preview)&&codeOf(S.preview)===c.code&&eligible(S.preview);
+  const w=x=>(Math.min(x,c.need)/c.need*100).toFixed(2)+'%';
+  return `<div class="degree" data-open="${S.degreeOpen}">
+    <button data-act="degree" data-fid="deg" aria-expanded="${S.degreeOpen}"><span class="lbl">${c.req}</span><span class="val">${c.done} of ${c.need} completed${pk?' · 1 planned':pv?' · +1 if added':''}</span>${ic('chev','sm chev')}</button>
+    <div class="bar" aria-hidden="true"><i class="done" style="width:${w(c.done)}"></i>${pk?`<i class="plan" style="width:${w(1)}"></i>`:pv?`<i class="pv" style="width:${w(1)}"></i>`:''}</div>
+    ${S.degreeOpen?`<div class="more">BS Computer Science (sample study plan). ${c.code} ${c.title} counts toward the “${c.req}” requirement. Planned courses count once you complete them.</div>`:'<div style="height:14px"></div>'}
+  </div>`;
+}
+function rightCol(){
+  return `<section class="panel" data-k="col-decision" aria-labelledby="dh">${degreeHTML()}<div class="dp" data-k="dp-${dpKey()}">${decisionHTML()}</div></section>`;
+}
+function costLines(target){
+  const df=diffHalf(null,target);const out=[];
+  if(df.closes.length)out.push(`<div class="r"><b class="lose">Takes</b><span>${listNames(df.closes)}</span></div>`);
+  if(df.opens.length)out.push(`<div class="r"><b class="gain">Frees</b><span>${listNames(df.opens)}</span></div>`);
+  out.push(`<div class="r"><b>Still free</b><span>${listNames(freeList(target))}</span></div>`);
+  return out.join('');
+}
+function decisionHTML(){
+  // a fixed plan course (no sections to choose from)
+  if(S.course){const c=BASE.find(b=>b.code===S.course);
+    return `<h2 id="dh">${c.code}${c.title?' · '+c.title:''}</h2>${c.locked?`<span class="badge b-muted">${ic('lock','sm')}Locked</span>`:''}
+      <div class="fact"><span class="k">Meets</span><span class="v">${c.m.map(m=>DAYS[m[0]]).join(' / ')} · ${span(c.m[0][1],c.m[0][2])}</span></div>
+      <p>${c.locked?'Compulsory in your study plan. It stays fixed while you plan. Change it with your advisor, not here.':'Already in your planning timetable.'}</p>
+      <div class="actions"><button class="btn btn-secondary btn-block" data-act="pickCourse" data-arg="${S.active}" data-fid="back-sec">${ic('back','sm')}Back to ${S.active} sections</button></div>`;}
+  const pv=S.preview;
+  if(pv&&!inPlan(pv)){
+    const s=SECTIONS[pv];const c=COURSES[s.code];const ov=overlapsOf(pv);const full=s.seats===0;
+    if(ov.length){const o=ov[0];const lk=o.course.locked;const t=span(Math.max(o.meet[1],o.with[1]),Math.min(o.meet[2],o.with[2]));
+      return `<h2 id="dh" class="danger">Overlaps ${lk?'a locked class':'a class in your plan'}</h2>
+        <div class="fact"><span class="k">${c.code} · Section ${s.id}</span><span class="v">${secTimes(pv)}</span></div>
+        <p>Section ${s.id} and ${clashName(o).replace('locked ','')} both meet on ${DAYS_LONG[o.meet[0]]}, ${t}. ${lk?`${o.course.code} is locked, so choose another ${c.code} section.`:`Choose another ${c.code} section, or change ${o.course.code} first.`}</p>
+        <ul class="checks"><li class="ok">${ic('check','sm')}Prerequisite met</li>${full?`<li class="no">${ic('alert','sm')}Full · 0 seats</li>`:`<li class="ok">${ic('check','sm')}${s.seats} seats</li>`}<li class="no">${ic('alert','sm')}Overlaps ${o.course.code} on ${DAYS[o.meet[0]]}</li></ul>
+        ${coachHTML()}<div class="actions"><button class="btn btn-primary btn-block" data-act="alts" data-fid="dp-alts">Find alternative sections${ic('arrow','sm')}</button>
+        <button class="btn btn-secondary btn-block" aria-disabled="true" disabled>Use this section</button>
+        <p class="why">${ic('info','sm')}Unavailable while it overlaps ${lk?'a locked class':o.course.code}.</p>
+        <button class="btn btn-text" data-act="closePreview" data-fid="dp-close">Close preview</button></div>`;}
+    if(full)return `<h2 id="dh">Section ${s.id} is full</h2>
+        <div class="fact"><span class="k">${c.code} · Section ${s.id}</span><span class="v">${secTimes(pv)}</span></div>
+        <p>All seats are taken. Seats released by students who drop go to the SIS waitlist first. Your registration window opens ${SIS.opens} (sample).</p>
+        ${coachHTML()}<div class="actions"><button class="btn btn-primary btn-block" data-act="alts" data-fid="dp-alts">See sections that fit${ic('arrow','sm')}</button>
+        <button class="btn btn-text" data-act="closePreview" data-fid="dp-close">Close preview</button></div>`;
+    return `<h2 id="dh">Section ${s.id}</h2>
+      <div class="fact"><span class="k">${c.code} · ${c.title}</span><span class="v">${secTimes(pv)}</span></div>
+      <ul class="checks"><li class="ok">${ic('check','sm')}Prerequisite met</li><li class="ok">${ic('check','sm')}No overlaps with your classes</li><li class="${s.seats<=3?'warn':'ok'}">${ic(s.seats<=3?'alert':'check','sm')}${s.seats<=3?'Only '+s.seats+' seats left':s.seats+' seats open'}</li></ul>
+      <div><h3 class="sub-h">What changes in your week</h3><div class="change">${costLines(pv)}</div></div>
+      ${coachHTML()}<div class="actions"><button class="btn btn-primary btn-block" data-act="use" data-fid="dp-use">Use this section</button>
+      <button class="btn btn-secondary btn-block" data-act="saveOption" data-fid="dp-save">${ic('bookmark','sm')}Save as option</button>
+      <button class="btn btn-text" data-act="closePreview" data-fid="dp-close">Close preview</button></div>`;
+  }
+  const c=COURSES[S.active];const pk=planOf(c.code);
+  if(pk){const s=SECTIONS[pk];const last=S.history[S.history.length-1];const prev=last&&last.code===c.code?last:null;
+    return `<h2 id="dh" class="ok">${ic('check')} Section ${s.id} is in your plan</h2>
+      <p>This updates your planning timetable only. You still need to register in SIS.</p>
+      <ol class="steps" aria-label="Next step">
+        <li><div><div class="st">Register ${c.code} · Section ${s.id} in SIS</div><div class="sd">${secTimes(pk)}</div><button class="btn btn-secondary btn-sm" style="margin-top:8px" data-act="sis" data-fid="sis">${ic('ext','sm')}Open SIS</button></div></li>
+      </ol>
+      <dl class="facts"><div><dt>Registration window</dt><dd>${SIS.window} (sample)</dd></div>
+        <div><dt>${s.seats<=3?'Only '+s.seats+' seats left':s.seats+' seats left'}</dt><dd>${s.seats<=3?'Register as soon as the window opens.':'Seats can change before your window opens.'}</dd></div></dl>
+      <div class="actions">
+        ${prev?`<div class="note">${ic('undo','sm')}<span>Previous plan: ${prev.prev?'Section '+sid(prev.prev):'no '+c.code+' section'}. <button class="btn btn-link" data-act="restore" data-fid="restore">Restore</button></span></div>`:''}
+        <button class="btn btn-secondary btn-block" data-act="tab" data-arg="options" data-fid="to-opt">${ic('cols','sm')}Review saved options</button></div>`;}
+  return `<h2 id="dh">Choose a section</h2>
+    <p>Select a ${c.code} section to preview its meetings on your week. Previews never change your plan.</p>
+    <ol class="flow" aria-label="How a section reaches your plan">
+      <li><i class="sw sw-preview" aria-hidden="true"></i><div><b>Preview</b><span>Dashed on your week. Nothing is saved.</span></div></li>
+      <li><i class="sw sw-option" aria-hidden="true"></i><div><b>Saved option</b><span>Kept in Options to compare weeks.</span></div></li>
+      <li><i class="sw sw-plan" aria-hidden="true"></i><div><b>In my plan</b><span>After you accept. Register in SIS next.</span></div></li></ol>
+    <p class="muted">The free-time strip above the timetable shows which mornings and afternoons stay free.</p>`;
+}
+
+/* ----- options ----- */
+function miniWeek(sec){ // the week with section `sec` (or the current plan when null); sec is highlighted
+  const hrs=[];for(let i=0;i<=10;i+=2)hrs.push(`<span style="top:${i*28}px">${pad(8+i)}</span>`);
+  const w=weekWith(sec);const ovs=sec&&!inPlan(sec)?overlapsOf(sec):[];
+  const cols=DAYS.map((d,day)=>{const bl=[];const top=a=>((a-T(8,0))/60)*28;const h=(a,b)=>((b-a)/60)*28-2;
+    w.forEach(e=>{const m=e.m;if(m[0]!==day)return;const st=`top:${top(m[1])+1}px;height:${h(m[1],m[2])}px;`;
+      if(e.c.cand){const isOv=ovs.some(o=>o.meet===m);
+        bl.push(`<div class="mb ${isOv?'ov':'hi'}" style="${st}${isOv?'left:calc(50% + 1px)':''}">${isOv?ic('alert','sm')+' '+e.c.sec:e.c.code+' '+e.c.sec+'<br>'+hm(m[1])}</div>`);return;}
+      const isOv=ovs.some(o=>o.with===m);const cls=e.c.locked?'locked':e.c.inplan?'plan':'planned';
+      bl.push(`<div class="mb ${cls}" style="${st}${isOv?'right:calc(50% + 1px)':''}">${isOv?(e.c.locked?ic('lock','sm'):e.c.code.slice(3)):e.c.code+(e.c.locked?'<br>Locked':e.c.inplan?' '+e.c.sec:'')}</div>`);});
+    return `<div class="mc">${bl.join('')}</div>`;}).join('');
+  return `<div class="mini" aria-hidden="true"><div></div>${DAYS.map(d=>`<div class="dh">${d}</div>`).join('')}<div class="hrs">${hrs.join('')}</div>${cols}</div>`;
+}
+function viewOptions(){
+  if(!S.options.length)return `<div class="empty">${ic('bookmark','lg')}<h2>No saved options yet</h2><p>Preview a section in Course workspace and choose <b>Save as option</b> to keep that week for comparison. Saving never changes your plan.</p><button class="btn btn-primary" data-act="tab" data-arg="workspace" data-fid="empty-go">Go to Course workspace</button></div>`;
+  const pvOk=S.preview&&!inPlan(S.preview)&&eligible(S.preview);
+  const cards=S.options.map(o=>{const sel=S.sel.includes(o.id);const s=SECTIONS[o.sec];const ip=inPlan(o.sec);
+    return `<article class="opt ${sel?'sel':''}" aria-label="${optName(o)}">
+      <div class="top-r"><div><h3>${optName(o)}</h3><div class="sub">${secTimes(o.sec)}${ip?`<span class="badge b-plan">${ic('check','sm')}In my plan</span>`:''}</div></div>
+        <label class="chk"><input type="checkbox" data-change="toggleSel" data-arg="${o.id}" data-fid="chk-${o.id}" ${sel?'checked':''}>Compare</label></div>
+      ${miniWeek(o.sec)}
+      <div class="change"><div class="r"><b>Free</b><span>${listNames(freeList(o.sec))}</span></div><div class="r"><b>Seats</b><span>${s.seats<=3?'<span class="t-warn">Only '+s.seats+' left</span>':s.seats+' open'}</span></div></div>
+      <div class="acts"><button class="btn btn-text btn-sm" data-act="openOption" data-arg="${o.id}" data-fid="op-${o.id}">${ic('eye','sm')}Open on timetable</button>
+        ${pvOk&&S.preview!==o.sec?`<button class="btn btn-text btn-sm" data-act="replaceOption" data-arg="${o.id}" data-fid="rp-${o.id}">${ic('replace','sm')}Replace with ${codeOf(S.preview)} ${sid(S.preview)}</button>`:''}
+        <span style="flex:1"></span><button class="btn btn-danger-text btn-sm" data-act="deleteOption" data-arg="${o.id}" data-fid="del-${o.id}" aria-label="Delete ${optName(o)}">${ic('trash','sm')}Delete</button></div>
+    </article>`;}).join('');
+  const n=S.sel.length;
+  const free=MAX_OPTIONS-S.options.length;
+  // one slot spanning the free columns, not a row of identical empty cards
+  const slots=free?`<div class="opt slot" style="grid-column:span ${free}">${ic('bookmark')}<h3>${free===1?'1 slot free':free+' slots free'}</h3><p class="sub">Preview another section and choose Save as option.</p><button class="btn btn-secondary btn-sm" data-act="tab" data-arg="workspace" data-fid="add-opt">Go to Course workspace</button></div>`:'';
+  return `<div class="opt-grid">${cards}${slots}</div>
+    <div class="cmpbar"><span>${n===2?'Two options ticked.':n===1?'Tick one more option to compare.':'Tick two options to compare their weeks.'}</span><span class="grow"></span>
+    <button class="btn btn-primary" data-act="compare" data-fid="cmp-go" ${n===2?'':'disabled aria-disabled="true"'}>${ic('cols','sm')}Compare 2 options</button></div>`;
+}
+function viewCompare(){
+  const os=S.sel.map(id=>S.options.find(o=>o.id===id)).filter(Boolean);
+  if(os.length!==2){S.view='options';return viewOptions();}
+  const [x,y]=os;const same=codeOf(x.sec)===codeOf(y.sec);
+  const col=(o,other)=>{const df=diffHalf(other.sec,o.sec);const s=SECTIONS[o.sec];const ch=S.chosen===o.id;const tk=takesOf(o.sec);
+    return `<section class="col-c ${ch?'chosen':''}" aria-labelledby="h-${o.id}">
+      <div style="display:flex;align-items:flex-start;gap:12px"><div><h2 id="h-${o.id}">${optName(o)}</h2><div class="sub" style="color:var(--ink-2)">${secTimes(o.sec)}</div></div><span style="flex:1"></span>
+      <button class="btn btn-secondary choose" aria-pressed="${ch}" data-act="choose" data-arg="${o.id}" data-fid="ch-${o.id}">${ch?ic('check','sm')+'Chosen':'Choose this option'}</button></div>
+      ${miniWeek(o.sec)}
+      <dl class="gl"><dt class="g">Keeps free</dt><dd>${listNames(freeList(o.sec))}</dd>
+      <dt class="l">Takes</dt><dd>${tk.length?listNames(tk):'No free half-day'}</dd>
+      <dt>Versus ${'Option '+other.n}</dt><dd>${df.opens.length?'Frees '+listNames(df.opens):''}${df.opens.length&&df.closes.length?'; ':''}${df.closes.length?'takes '+listNames(df.closes):''}${!df.opens.length&&!df.closes.length?'Same free half-days':''}</dd>
+      <dt>Seats</dt><dd>${s.seats<=3?'<span class="t-warn">Only '+s.seats+' left</span>':s.seats+' open'}</dd></dl></section>`;};
+  const chosen=S.options.find(o=>o.id===S.chosen);const cx=COURSES[codeOf(x.sec)];
+  return `<div class="crumbs"><button class="btn btn-text btn-sm" data-act="tab" data-arg="options" data-fid="cmp-back">${ic('back','sm')}Options</button><span class="sl" aria-hidden="true">/</span><h2>Compare options</h2><span class="meta">${same?cx.code+' · '+cx.title:'Sections of '+codeOf(x.sec)+' and '+codeOf(y.sec)}</span></div>
+    <div class="cmp">${col(x,y)}${col(y,x)}</div>
+    <div class="legend" style="margin:12px 0 0;justify-content:flex-start"><span><i class="sw sw-planned"></i>Same in both</span><span><i class="sw sw-locked"></i>Locked</span><span><i class="sw sw-plan"></i>In my plan</span><span><i class="sw" style="background:var(--primary)"></i>Option section (differs)</span></div>
+    <div class="cmpbar"><span class="grow"></span>
+      <span class="muted">${chosen?'':'Nothing is chosen yet.'}</span>
+      <button class="btn btn-primary" data-act="reviewChosen" data-fid="cmp-review" ${chosen?'':'disabled aria-disabled="true"'}>${chosen?'Review Option '+chosen.n:'Choose an option'}</button></div>`;
+}
+
+/* ----- overlays ----- */
+function renderOverlay(trigger){
+  const o=document.getElementById('overlay');let h='';
+  if(S.swap)h=swapHTML();
+  else if(S.review)h=reviewHTML();
+  else if(S.search)h=searchHTML();
+  else if(S.help)h=helpHTML();
+  const was=o.dataset.open==='1';o.dataset.open=h?'1':'';
+  clearTimeout(o._leave);
+  if(h)morph(o,h);
+  else if(was){ // let the overlay fade out, then clear it
+    [...o.children].forEach(c=>c.classList.add('leaving'));
+    o._leave=setTimeout(()=>{if(o.dataset.open!=='1')o.innerHTML='';},reduced()?0:190);
+  }
+  if(h&&!was){stack.push(trigger||null);}
+  if(!h&&was){const f=stack.pop();if(f){const el=document.querySelector(`[data-fid="${f}"]`);if(el)setTimeout(()=>el.focus({preventScroll:true}),0);}}
+  document.getElementById('main').inert=!!h;document.getElementById('top').inert=!!h;
+}
+function drawerHTML(){
+  const c=COURSES[S.preview?codeOf(S.preview):S.active];const pk=planOf(c.code);
+  const keys=c.ids.map(id=>c.code+'-'+id);
+  const from=S.preview&&codeOf(S.preview)===c.code&&overlapsOf(S.preview).length?S.preview:pk;
+  const ok=keys.filter(eligible).filter(k=>k!==pk);
+  const bad=keys.filter(k=>!eligible(k)&&k!==pk);
+  return `<aside class="panel drawer-in" data-k="col-alts" aria-labelledby="drh">
+    <div class="ov-h"><div><h2 id="drh">${!ok.length?'No other section fits':ok.length===1?'1 section fits':ok.length+' sections fit'} your week</h2><p>${c.code} · ${c.title} · prerequisite met for all · not yet completed</p></div>
+      <button class="xbtn" data-act="closeDrawer" data-fid="dr-close" aria-label="Close alternatives">${ic('x')}</button></div>
+    <div class="ov-b">
+      ${ok.length?'':`<p class="muted">No other ${c.code} section fits your week right now. Change a planned course first, or watch for seats released in SIS.</p>`}
+      ${ok.map(k=>{const s=SECTIONS[k];const df=diffHalf(null,k);
+        return `<div class="alt" onmouseenter="A.hover('${k}')" onmouseleave="A.unhover()" onfocusin="A.hover('${k}')">
+          <div><div class="nm">Section ${s.id}</div><div class="tm">${secTimes(k)}</div></div>
+          <button class="btn btn-secondary btn-sm go" data-act="swap" data-arg="${k}" data-fid="alt-${k}" aria-label="Compare Section ${s.id} with ${from?'Section '+sid(from):'your week'}">${ic('swap','sm')}Compare</button>
+          <div class="badges"><span class="badge b-plan">${ic('check','sm')}No overlap</span>${s.seats<=3?`<span class="badge b-warn">Only ${s.seats} seats</span>`:`<span class="badge b-muted">${s.seats} seats</span>`}</div>
+          <div class="cost">${ic('cal','sm')}<span>${df.closes.length?'<b>Takes</b> '+listNames(df.closes)+' · ':''}<b>Free</b> ${listNames(freeList(k))}</span></div></div>`;}).join('')}
+      ${bad.length?`<h3>Not available</h3>`:''}
+      ${bad.map(k=>{const s=SECTIONS[k];const ov=overlapsOf(k);
+        return `<div class="excl"><div class="nm">Section ${s.id} · ${secTimes(k)}</div>
+          ${ov.length?`<div class="no">${ic('alert','sm')}<span>Overlaps ${clashName(ov[0])} on ${DAYS_LONG[ov[0].meet[0]]}, ${span(ov[0].with[1],ov[0].with[2])}.</span></div>`:''}
+          ${s.seats===0?`<div>Full · 0 seats. Seats released by students who drop go to the SIS waitlist first. Your registration window opens ${SIS.opens} (sample).</div>`:''}</div>`;}).join('')}
+      ${ok.length?`<p class="muted" style="margin:4px 0 0">Hover over or focus a section to see it on your timetable.</p>`:''}
+    </div></aside>`;
+}
+function swapHTML(){
+  const to=S.swap.to;const s=SECTIONS[to];const c=COURSES[s.code];const pk=planOf(s.code);
+  const from=S.preview&&S.preview!==to&&codeOf(S.preview)===s.code&&overlapsOf(S.preview).length?S.preview:pk;
+  const fromOv=from&&!inPlan(from)?overlapsOf(from):[];const df=diffHalf(null,to);
+  const gains=[];if(fromOv.length)gains.push(`${DAYS_LONG[fromOv[0].meet[0]]} ${span(fromOv[0].with[1],fromOv[0].with[2])} no longer overlaps ${clashName(fromOv[0])}`);
+  if(df.opens.length)gains.push('frees '+listNames(df.opens));
+  const loses=df.closes.length?['takes '+listNames(df.closes)]:['no free half-day is lost'];
+  return `<div class="scrim" data-act="closeSwap"></div>
+  <div class="dialog" data-k="ov-swap" role="dialog" aria-modal="true" aria-labelledby="swh">
+    <div class="ov-h"><div><h2 id="swh">${from?`Replace Section ${sid(from)} with Section ${s.id}?`:`Add Section ${s.id} to your week?`}</h2><p>${c.code} · ${c.title}</p></div>
+      <button class="xbtn" data-act="closeSwap" data-fid="sw-close" aria-label="Close">${ic('x')}</button></div>
+    <div class="ov-b">
+      <div class="pair">
+        <div class="mini-card"><div class="cap"><span class="k">Before</span><span class="v">${from?'Section '+sid(from):'Current week'}</span><span class="tm">${from?secTimes(from):''}</span></div>${miniWeek(from)}</div>
+        <div class="mini-card"><div class="cap"><span class="k">After</span><span class="v" style="color:var(--primary)">Section ${s.id}</span><span class="tm">${secTimes(to)}</span></div>${miniWeek(to)}</div>
+      </div>
+      <dl class="gl"><dt class="g">Gain</dt><dd>${gains.length?gains.map(g=>g[0].toUpperCase()+g.slice(1)).join('. ')+'.':'No new free time.'}</dd>
+      <dt class="l">Give up</dt><dd>${loses.map(g=>g[0].toUpperCase()+g.slice(1)).join('. ')}.</dd>
+      <dt>Eligibility</dt><dd>Prerequisite met · ${s.seats<=3?'<b class="t-warn">only '+s.seats+' seats left</b>':s.seats+' open seats'} · no overlaps</dd></dl>
+    </div>
+    <div class="ov-f"><button class="btn btn-text" data-act="swapBack" data-fid="sw-back">${ic('back','sm')}Back to alternatives</button><span class="grow"></span>
+      <button class="btn btn-secondary" data-act="saveOption" data-arg="${to}" data-fid="sw-save">${ic('bookmark','sm')}Save as option</button>
+      <button class="btn btn-primary" data-act="use" data-arg="${to}" data-arg2="swap" data-fid="sw-use">Use this section</button></div>
+  </div>`;
+}
+function reviewHTML(){
+  const sec=S.review.sec;const s=SECTIONS[sec];const c=COURSES[s.code];const pk=planOf(s.code);
+  const others=Object.entries(S.plan).filter(([code])=>code!==s.code);
+  const rows=BASE.map(b=>`<tr><td>${b.code}${b.title?' · '+b.title:''}${b.locked?' · <span style="color:var(--muted)">Locked</span>':''}</td><td>${b.m.map(m=>DAYS[m[0]]).join(' / ')} · ${span(b.m[0][1],b.m[0][2])}</td></tr>`).join('')
+    +others.map(([code,k])=>`<tr><td>${code} · ${COURSES[code].title} · Section ${sid(k)}</td><td>${secTimes(k)}</td></tr>`).join('');
+  return `<div class="scrim" data-act="reviewBack"></div>
+  <div class="dialog narrow" data-k="ov-review" role="dialog" aria-modal="true" aria-labelledby="rvh">
+    <div class="ov-h"><div><h2 id="rvh">Update your plan with ${c.code} · Section ${s.id}?</h2><p>${BASE.length+others.length+1} courses in the resulting plan</p></div>
+      <button class="xbtn" data-act="reviewBack" data-fid="rv-close" aria-label="Back">${ic('x')}</button></div>
+    <div class="ov-b">
+      <table class="list"><tbody><tr class="new"><td><b>${c.code} · Section ${s.id}</b> <span class="badge b-plan" style="margin-left:6px">New</span>${pk&&pk!==sec?` <span class="muted">replaces Section ${sid(pk)}</span>`:''}</td><td><b>${secTimes(sec)}</b></td></tr>${rows}</tbody></table>
+      ${s.seats<=3?`<div class="note warn">${ic('alert','sm')}<span><b>Only ${s.seats} seats left.</b> Register in SIS as soon as your window opens.</span></div>`:''}
+      <div class="note">${ic('info','sm')}<span><b>This updates your planning timetable only.</b> You still need to register in SIS. You can undo this change.</span></div>
+    </div>
+    <div class="ov-f"><span class="grow"></span><button class="btn btn-secondary" data-act="reviewBack" data-fid="rv-back">Back</button>
+      <button class="btn btn-primary" data-act="accept" data-fid="rv-accept">Accept and update plan</button></div>
+  </div>`;
+}
+function cmdItems(){
+  const q=(S._q||'').trim().toLowerCase();
+  const cat=[...Object.values(COURSES).map(c=>{const pk=planOf(c.code);return {code:c.code,title:c.title,req:c.req,s:pk?'Section '+sid(pk)+' in my plan':c.ids.length+' sections',plan:!!pk,g:'Courses with sections'};}),
+    ...BASE.filter(b=>b.title).map(b=>({code:b.code,title:b.title,req:'',s:b.locked?'Locked':'Planned',lock:b.locked,g:'Fixed in your plan'}))];
+  return cat.filter(c=>!q||(c.code+' '+c.title+' '+c.req).toLowerCase().includes(q));
+}
+function searchHTML(){
+  const res=cmdItems();const qi=Math.min(S._qi||0,Math.max(res.length-1,0));
+  let g='',i=0;const rows=res.map(c=>{const head=c.g!==g?`<li class="cmd-g" role="presentation">${c.g}</li>`:'';g=c.g;const idx=i++;
+    return head+`<li class="cmd-item" role="option" id="cmd-${c.code}" data-idx="${idx}" aria-selected="${idx===qi}" data-act="pickCourse" data-arg="${c.code}">
+      <span class="code">${c.code}</span><span class="t">${c.title}</span><span class="s${c.plan?' t-plan':''}">${c.lock?ic('lock','sm'):c.plan?ic('check','sm'):''}${c.s}</span></li>`;}).join('');
+  return `<div class="scrim" data-act="closeSearch"></div>
+  <div class="dialog cmd" data-k="ov-search" role="dialog" aria-modal="true" aria-label="Search courses">
+    <div class="cmd-in">${ic('search')}<input class="cmd-input" data-input="q" data-fid="search-in" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" ${res.length?`aria-activedescendant="cmd-${res[qi].code}"`:''} placeholder="Search by code, title or requirement" value="${esc(S._q||'')}" autocomplete="off" spellcheck="false" aria-label="Course code, title or requirement"><kbd>Esc</kbd></div>
+    <ul class="cmd-list" id="cmd-list" role="listbox" aria-label="Courses">${rows||`<li class="cmd-empty">No course matches “${esc(S._q)}”. Try a code such as CSC3100.</li>`}</ul>
+    <div class="cmd-f"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span class="end">Sample catalogue for this prototype</span></div>
+  </div>`;
+}
+
+function helpHTML(){
+  return `<div class="scrim" data-act="closeHelp"></div>
+  <aside class="drawer" data-k="ov-help" role="dialog" aria-modal="true" aria-labelledby="hph">
+    <div class="ov-h"><div><h2 id="hph">How PlanPlayground works</h2><p>Plan your week here, then register in SIS.</p></div><button class="xbtn" data-act="closeHelp" data-fid="help-close" aria-label="Close help">${ic('x')}</button></div>
+    <div class="ov-b">
+      <ol class="help-steps"><li><div><b>Preview a section.</b> Its meetings appear on your timetable. Nothing is saved.</div></li>
+      <li><div><b>Save weeks as options, or use one.</b> Compare up to ${MAX_OPTIONS} saved options side by side.</div></li>
+      <li><div><b>Accept, then register in SIS.</b> Accepting updates your planning timetable and can be undone.</div></li></ol>
+      <h3>What the blocks mean</h3>
+      <div class="gloss"><i class="sw sw-preview"></i><span><b>Preview</b>: dashed outline. You are only looking.</span>
+      <i class="sw sw-plan"></i><span><b>In my plan</b>: green with a check. Still needs SIS registration.</span>
+      <i class="sw sw-locked"></i><span><b>Locked</b>: compulsory class with a lock. Change it with your advisor.</span>
+      <i class="sw sw-planned"></i><span><b>Planned</b>: your other classes.</span>
+      <i class="sw sw-overlap"></i><span><b>Overlap</b>: red outline with the shared time.</span></div>
+      <h3>Free-time strip</h3><p class="muted">Each day has a morning (AM) and afternoon (PM) cell. A blue cell with a minus would be taken by the section you preview, a green cell with a plus would be freed, and a check means the half-day stays free.</p>
+      <h3>Keyboard</h3><div class="gloss"><kbd>Tab</kbd><span>Move between controls</span><kbd>Enter</kbd><span>Preview a section, press again to close</span><kbd>↑ ↓</kbd><span>Move between sections or alternatives</span><kbd>← →</kbd><span>Move between course chips</span><kbd>Esc</kbd><span>Close the open panel or dialog</span><kbd>/</kbd><span>Search courses</span><kbd>?</kbd><span>Open this help</span></div>
+      <h3>Prototype data</h3><p class="muted">Courses, seats and the registration window are sample values. Your options and plan are kept in this browser only.</p>
+      <div><button class="btn btn-secondary btn-sm" data-act="reset" data-fid="reset">${ic('undo','sm')}Reset sample data</button></div>
+    </div></aside>`;
+}
+
+/* ================= tooltip =================
+   One shared tooltip for [data-tip]: opens after a short hover delay, instantly while another
+   tip was just open (skip-delay), immediately on keyboard focus, and closes on leave, press, scroll or Esc. */
+let tipEl=null,tipFor=null,tipPending=null,tipTimer=0,tipWarm=0;
+function showTip(t){
+  hideTip();if(!document.contains(t))return;const text=t.getAttribute('data-tip');if(!text)return;
+  const el=document.createElement('div');el.className='tip';el.setAttribute('role','tooltip');el.textContent=text;document.body.appendChild(el);
+  const r=t.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight;let side='top',y=r.top-h-8;
+  if(y<64){side='bottom';y=r.bottom+8;}
+  const x=Math.min(Math.max(8,r.left+r.width/2-w/2),innerWidth-w-8);
+  el.style.left=x+'px';el.style.top=y+'px';el.dataset.side=side;el.style.setProperty('--ax',Math.round(r.left+r.width/2-x)+'px');
+  tipEl=el;tipFor=t;}
+function hideTip(){clearTimeout(tipTimer);tipPending=null;if(tipEl){tipEl.remove();tipEl=null;tipWarm=Date.now()+400;}tipFor=null;}
+document.addEventListener('pointerover',e=>{
+  const t=e.target.closest&&e.target.closest('[data-tip]');
+  if(t&&(t===tipFor||t===tipPending))return;
+  const warm=!!tipEl||Date.now()<tipWarm;hideTip();if(!t||e.pointerType==='touch')return;
+  tipPending=t;tipTimer=setTimeout(()=>showTip(t),warm?0:450);});
+document.addEventListener('focusin',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');hideTip();if(t&&t.matches(':focus-visible'))showTip(t);});
+document.addEventListener('focusout',hideTip);
+document.addEventListener('pointerdown',hideTip,true);
+addEventListener('scroll',hideTip,true);
+addEventListener('resize',hideTip);
+
+/* ================= events ================= */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');
+  if(!t&&S.drawer&&!e.target.closest('.drawer-in')&&!e.target.closest('#overlay')&&!e.target.closest('#toast-root')){A.closeDrawer();return;}
+  if(!t||t.disabled||t.getAttribute('aria-disabled')==='true')return;
+  const act=t.dataset.act,arg=t.dataset.arg,arg2=t.dataset.arg2;
+  if(act==='toastAct'){const a=toast&&toast.action;hideToast();if(a)a.fn();return;}
+  if(act==='toastClose'){fadeToast();return;}
+  if(act==='use'){A.use(arg,arg2);return;}
+  if(A[act])A[act](arg);
+});
+document.addEventListener('change',e=>{const t=e.target.closest('[data-change]');if(t&&A[t.dataset.change])A[t.dataset.change](t.dataset.arg);});
+document.addEventListener('input',e=>{const t=e.target.closest('[data-input]');if(!t)return;S._q=t.value;S._qi=0;renderOverlay();});
+// command palette: pointer moves the highlighted row, like cmdk
+document.addEventListener('pointermove',e=>{const it=e.target.closest&&e.target.closest('.cmd-item');if(!it||+it.dataset.idx===(S._qi||0))return;S._qi=+it.dataset.idx;renderOverlay();});
+document.addEventListener('keydown',e=>{
+  const open=document.getElementById('overlay').dataset.open==='1';
+  if(e.key==='Escape'){
+    if(tipEl){hideTip();}
+    if(S.review){A.reviewBack();e.preventDefault();return;}
+    if(S.swap){A.closeSwap();return;}if(S.drawer){A.closeDrawer();return;}if(S.search){A.closeSearch();return;}if(S.help){A.closeHelp();return;}
+    if(S.preview&&S.view==='workspace'){A.closePreview();return;}
+  }
+  // arrow keys walk the section list and the alternatives without tabbing through every badge
+  if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!open){const g=e.target.closest('.sections,.drawer-in');if(g){const l=[...g.querySelectorAll(g.matches('.sections')?'.sec':'.alt .go')];const i=l.indexOf(e.target);const n=i<0?null:l[i+(e.key==='ArrowDown'?1:-1)];if(n){n.focus();n.scrollIntoView({block:'nearest'});e.preventDefault();return;}}}
+  if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&!open&&e.target.closest&&e.target.closest('.crs')){const l=[...document.querySelectorAll('.crs .chip')];const n=l[l.indexOf(e.target)+(e.key==='ArrowRight'?1:-1)];if(n){n.focus();const r=n.parentElement;r.scrollTo({left:Math.max(0,n.offsetLeft-r.clientWidth/2+n.offsetWidth/2),behavior:reduced()?'auto':'smooth'});e.preventDefault();return;}}
+  if(e.key==='?'&&!open&&!/input|textarea/i.test(e.target.tagName)){A.help();e.preventDefault();return;}
+  if(e.target.closest&&e.target.closest('[data-input="q"]')){
+    const n=cmdItems().length;
+    if((e.key==='ArrowDown'||e.key==='ArrowUp')&&n){S._qi=((S._qi||0)+(e.key==='ArrowDown'?1:-1)+n)%n;renderOverlay();const a=document.querySelector('.cmd-item[aria-selected="true"]');if(a)a.scrollIntoView({block:'nearest'});e.preventDefault();return;}
+    if(e.key==='Enter'){const a=document.querySelector('.cmd-item[aria-selected="true"]');if(a)a.click();e.preventDefault();return;}
+  }
+  if(e.key==='/'&&!open&&!/input|textarea/i.test(e.target.tagName)&&S.view==='workspace'){A.search();e.preventDefault();return;}
+  if(e.key==='Tab'&&open){const box=document.querySelector('#overlay [role="dialog"]');if(!box)return;
+    const f=[...box.querySelectorAll('button:not([disabled]),input,[href],[tabindex]:not([tabindex="-1"])')].filter(x=>x.offsetParent!==null);
+    if(!f.length)return;const first=f[0],last=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===first){last.focus();e.preventDefault();}
+    else if(!e.shiftKey&&document.activeElement===last){first.focus();e.preventDefault();}}
+});
+render();
+// entrance motion is for changes, not for the first paint
+requestAnimationFrame(()=>document.body.classList.add('ready'));
+</script>
+</body>
+</html>

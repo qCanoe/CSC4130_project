@@ -1,0 +1,565 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is([data-theme="dark"] *, .dark *));
+
+@theme inline {
+  --color-background: var(--background-color);
+  --color-foreground: var(--heading-color);
+  --font-sans: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  --neutral-50: #fafafa;
+  --neutral-100: #f5f5f5;
+  --neutral-200: #e5e5e5;
+  --neutral-300: #d4d4d4;
+  --neutral-400: #a3a3a3;
+  --neutral-500: #737373;
+  --neutral-500-50: #73737380;
+  --neutral-600: #525252;
+  --neutral-700: #404040;
+  --neutral-800: #262626;
+  --neutral-900: #171717;
+  --neutral-950: #0a0a0a;
+
+  --zinc-200: #e4e4e7;
+  --zinc-300: #d4d4d8;
+  --zinc-400: #a1a1aa;
+  --zinc-400-50: #a1a1aa80;
+  --zinc-500: #71717a;
+  --zinc-600: #52525b;
+  --zinc-700: #3f3f46;
+  --zinc-800: #27272a;
+  --zinc-900: #18181b;
+  --zinc-950: #09090b;
+
+  --gray-100: #f3f4f6;
+  --gray-300: #d1d5db;
+  --gray-700: #374151;
+  --gray-900: #111827;
+
+  --blue-400: #60a5fa;
+  --blue-500: #3b82f6;
+  --blue-500-20: #3b82f633;
+  --blue-600: #2563eb;
+  --blue-700: #1d4ed8;
+  --indigo-500: #6366f1;
+  --sky-500: #0ea5e9;
+
+  --green-500: #22c55e;
+  --emerald-400: #34d399;
+  --emerald-500: #10b981;
+  --emerald-600: #059669;
+  --amber-400: #fbbf24;
+  --amber-500: #f59e0b;
+  --orange-400: #fb923c;
+  --orange-500: #f97316;
+  --red-400: #f87171;
+  --red-500: #ef4444;
+  --red-600: #dc2626;
+  --rose-400: #fb7185;
+  --rose-500: #f43f5e;
+
+  --text-12: 0.75rem;
+  --text-14: 0.875rem;
+  --text-16: 1rem;
+  --text-18: 1.125rem;
+  --text-28: 1.75rem;
+
+  --header-height: 56px;
+
+  /* Light defaults */
+  --foreground-color: #ffffff;
+  --background-color: #ffffff;
+  --backdrop-color: var(--neutral-100);
+  --semesterblock-color: #f1f5f9;
+  --border-color: rgb(0 0 0 / 10%);
+  --heading-color: var(--neutral-900);
+  --paragraph-color: var(--neutral-500);
+  --paragraph-color-50: var(--neutral-500-50);
+  --description-color: var(--neutral-700);
+  --secondary-color: var(--neutral-700);
+  --label-color: var(--neutral-400);
+  --button-color: #ffffff;
+  --button-hover-color: var(--neutral-100);
+  --button-active-color: var(--neutral-200);
+  --tooltip-color: #ffffff;
+  --tooltip-heading-color: var(--neutral-700);
+  --blue-hover: var(--blue-600);
+  --banner-text-color: var(--gray-700);
+  --banner-text-hover: var(--gray-900);
+  --menu-shadow: 0 8px 16px #0000001f;
+  --tooltip-shadow: 0 4px 16px rgb(0 0 0 / 10%), 0 0 0 1px rgb(0 0 0 / 4%);
+
+  /* Semantic badge colors (Light) */
+  --bt-grade-green: #059669;
+  --bt-grade-amber: #d97706;
+  --bt-grade-orange: #ea580c;
+  --bt-grade-red: #dc2626;
+  --bt-enroll-green: #10b981;
+  --bt-enroll-amber: #f59e0b;
+  --bt-enroll-red: #f43f5e;
+  --bt-rsvd-orange: #ea580c;
+  --bt-chart-grid: rgb(0 0 0 / 8%);
+  --bt-chart-axis: rgb(0 0 0 / 25%);
+  --bt-map-bg: #f8fafc;
+  --bt-map-road: #e2e8f0;
+  --bt-map-park: #dcfce7;
+  --bt-map-building: #e5e7eb;
+}
+
+body[data-theme="dark"] {
+  --foreground-color: var(--zinc-900);
+  --background-color: var(--zinc-900);
+  --backdrop-color: var(--zinc-950);
+  --semesterblock-color: var(--zinc-950);
+  --border-color: rgb(255 255 255 / 10%);
+  --heading-color: #ffffff;
+  --paragraph-color: var(--zinc-400);
+  --paragraph-color-50: var(--zinc-400-50);
+  --description-color: var(--zinc-300);
+  --secondary-color: var(--zinc-300);
+  --label-color: var(--zinc-500);
+  --button-color: var(--zinc-900);
+  --button-hover-color: var(--zinc-800);
+  --button-active-color: var(--zinc-700);
+  --tooltip-color: var(--zinc-950);
+  --tooltip-heading-color: #ffffff;
+  --blue-hover: var(--blue-400);
+  --banner-text-color: var(--gray-300);
+  --banner-text-hover: var(--gray-100);
+  --menu-shadow: 0 12px 24px #00000080, 0 0 0 1px #ffffff14;
+  --tooltip-shadow: 0 8px 24px rgb(0 0 0 / 55%), 0 0 0 1px rgb(255 255 255 / 8%);
+
+  /* Semantic badge colors (Dark) */
+  --bt-grade-green: #34d399;
+  --bt-grade-amber: #fbbf24;
+  --bt-grade-orange: #fb923c;
+  --bt-grade-red: #f87171;
+  --bt-enroll-green: #34d399;
+  --bt-enroll-amber: #fbbf24;
+  --bt-enroll-red: #fb7185;
+  --bt-rsvd-orange: #fb923c;
+  --bt-chart-grid: rgb(255 255 255 / 8%);
+  --bt-chart-axis: rgb(255 255 255 / 22%);
+  --bt-map-bg: #1f242c;
+  --bt-map-road: #2c333f;
+  --bt-map-park: #193225;
+  --bt-map-building: #2a303a;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    border-color: var(--border-color);
+  }
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100vw;
+  overflow: hidden;
+  font-family: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.bt-brand-wordmark {
+  font-size: 24px;
+  font-weight: 580;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-feature-settings: "cv05" on, "cv13" on, "ss07" on, "cv12" on, "cv06" on;
+  user-select: none;
+}
+
+.bt-course-heading {
+  font-feature-settings: "cv05" on, "cv13" on, "ss07" on, "cv12" on, "cv06" on;
+}
+
+.bt-no-scrollbar {
+  scrollbar-width: none;
+}
+.bt-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.bt-thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--label-color) transparent;
+}
+.bt-thin-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.bt-thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.bt-thin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--label-color);
+  border-radius: 9999px;
+  opacity: 0.4;
+}
+
+/* Exact Berkeleytime motion keyframes */
+@keyframes btFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes btSlideDownFade {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes btSlideUpFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes btJumpIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes btAiExpand {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes btTabFade {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes btBarGrow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes btToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes btPageSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes btPageSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes btPageZoomFade {
+  from {
+    opacity: 0;
+    transform: scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes btTabSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes btTabSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes btDrawerRightIn {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes btModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes btDrawerLeftIn {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.bt-anim-fade {
+  animation: btFadeIn 0.14s ease-out both;
+}
+
+.bt-anim-tooltip {
+  animation: btSlideDownFade 0.1s ease-in both;
+}
+
+.bt-anim-drawer-left {
+  animation: btDrawerLeftIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bt-anim-dropdown-down,
+.bt-popover-enter {
+  animation: btSlideDownFade 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bt-anim-dropdown-up {
+  animation: btSlideUpFade 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bt-anim-jump-in {
+  animation: btJumpIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bt-anim-ai-expand {
+  animation: btAiExpand 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bt-anim-tab-fade {
+  animation: btTabFade 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bt-anim-tab-right {
+  animation: btTabSlideFromRight 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bt-anim-tab-left {
+  animation: btTabSlideFromLeft 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bt-page-slide-from-right {
+  animation: btPageSlideFromRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bt-page-slide-from-left {
+  animation: btPageSlideFromLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bt-page-zoom-fade {
+  animation: btPageZoomFade 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bt-page-fade {
+  animation: btFadeIn 0.14s ease-out both;
+}
+
+.bt-anim-drawer-right {
+  animation: btDrawerRightIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bt-anim-modal-in {
+  animation: btModalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bt-anim-bar-grow {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: btBarGrow 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bt-anim-toast {
+  animation: btToastIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Smooth GPU accordion expand/collapse (grid-template-rows) */
+.bt-accordion-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease;
+}
+.bt-accordion-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.bt-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Navbar items (managed sliding hover pill & active bar in Navbar.tsx) */
+.bt-nav-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--paragraph-color);
+  text-decoration: none;
+  border-radius: 6px;
+  z-index: 1;
+  transition: color 0.14s ease-out;
+}
+
+.bt-nav-item:hover {
+  color: var(--heading-color);
+}
+
+.bt-nav-item[data-active="true"] {
+  color: var(--heading-color);
+}
+
+/* Standalone static hover/underline fallback for sub-bars not using JS sliding pill */
+.bt-nav-item-static::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background-color: var(--button-hover-color);
+  opacity: 0;
+  z-index: -1;
+  transition: opacity 0.12s ease-in-out, background-color 0.12s ease-in-out;
+}
+
+.bt-nav-item-static:hover::after {
+  opacity: 1;
+}
+
+.bt-nav-item-static:active::after {
+  background-color: var(--button-active-color);
+}
+
+/* Course list scroll shadow fade */
+.bt-list-fade::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -18px;
+  height: 18px;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--foreground-color) 0%,
+    transparent 100%
+  );
+  opacity: 0;
+  transition: opacity 0.14s ease-in-out;
+}
+
+.bt-list-fade[data-scrolled="true"]::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bt-anim-fade,
+  .bt-anim-tooltip,
+  .bt-anim-drawer-left,
+  .bt-anim-dropdown-down,
+  .bt-popover-enter,
+  .bt-anim-dropdown-up,
+  .bt-anim-jump-in,
+  .bt-anim-ai-expand,
+  .bt-anim-tab-fade,
+  .bt-anim-tab-right,
+  .bt-anim-tab-left,
+  .bt-page-slide-from-right,
+  .bt-page-slide-from-left,
+  .bt-page-zoom-fade,
+  .bt-page-fade,
+  .bt-anim-drawer-right,
+  .bt-anim-modal-in,
+  .bt-anim-bar-grow,
+  .bt-anim-toast {
+    animation: none !important;
+  }
+  .bt-accordion-grid {
+    transition: none !important;
+  }
+}

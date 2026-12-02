@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-11-30T18:07:10.844Z",
+        "reason": "Agent decision: Operate-mode product UI where a workhorse UI face fits (operate.md); the user picked the 'Modern refresh' option, which named Inter/Geist as the example typeface"
+      }
+    ]
+  }
+}

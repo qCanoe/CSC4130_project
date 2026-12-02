@@ -1,0 +1,296 @@
+"use client";
+
+import { useState } from "react";
+import type { CatalogCourse } from "@/lib/berkeleytime/types";
+import {
+  formatSectionBadge,
+  formatUnits,
+  getCourseDetail,
+  getEnrollmentColorClass,
+  getEnrollmentPercent,
+  getGradeColorClass,
+  getLetterGrade,
+} from "@/lib/berkeleytime/utils";
+import {
+  ArrowRightIcon,
+  FilterIcon,
+  InfoCircleIcon,
+  SearchIcon,
+  SparksIcon,
+  StarIcon,
+} from "./icons";
+import { HoverTooltip } from "./HoverTooltip";
+
+interface CourseListProps {
+  courses: CatalogCourse[];
+  semester: string;
+  search: string;
+  aiSearch: boolean;
+  selectedCourseId: string | null;
+  hasActiveFilters: boolean;
+  showFilterButton: boolean;
+  compactMode?: boolean;
+  onSearchChange: (value: string) => void;
+  onToggleAiSearch: () => void;
+  onRunAiSearch: () => void;
+  onSelectCourse: (course: CatalogCourse) => void;
+  onOpenFilters: () => void;
+  onClearFilters: () => void;
+}
+
+export function CourseList({
+  courses,
+  semester,
+  search,
+  aiSearch,
+  selectedCourseId,
+  hasActiveFilters,
+  showFilterButton,
+  compactMode = false,
+  onSearchChange,
+  onToggleAiSearch,
+  onRunAiSearch,
+  onSelectCourse,
+  onOpenFilters,
+  onClearFilters,
+}: CourseListProps) {
+  const [scrolled, setScrolled] = useState(false);
+
+  return (
+    <section
+      aria-label="Course catalog results"
+      className={`flex h-full min-h-0 shrink-0 flex-col bg-[var(--foreground-color)] ${
+        compactMode ? "w-full" : "w-[384px]"
+      }`}
+    >
+      {/* Top Sticky Search Section with scroll fade shadow */}
+      <div
+        data-scrolled={scrolled ? "true" : "false"}
+        className="bt-list-fade relative z-[2] bg-[var(--foreground-color)] p-3 flex flex-col gap-2"
+      >
+        <div className="flex h-[48px] items-center gap-3 rounded-[4px] border border-[var(--border-color)] bg-[var(--foreground-color)] px-4 focus-within:border-2 focus-within:border-[var(--blue-500)] focus-within:px-[15px]">
+          <span className="grid shrink-0 place-items-center text-[var(--label-color)]">
+            <SearchIcon size={16} />
+          </span>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && aiSearch && search.trim()) {
+                onRunAiSearch();
+              }
+            }}
+            placeholder={`Search ${semester} classes...`}
+            aria-label={`Search ${semester} classes`}
+            className="h-full w-full min-w-0 border-none bg-transparent text-[14px] text-[var(--heading-color)] outline-none placeholder:text-[var(--paragraph-color)]"
+          />
+          <HoverTooltip
+            compact
+            align="end"
+            openDelay={350}
+            content={aiSearch ? "Disable AI Search" : "AI Search (Beta)"}
+          >
+            <button
+              type="button"
+              aria-label="AI Search"
+              aria-pressed={aiSearch}
+              onClick={onToggleAiSearch}
+              className={`mr-[-8px] inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border cursor-pointer ${
+                aiSearch
+                  ? "border-transparent bg-[color-mix(in_srgb,var(--blue-500)_12%,transparent)] text-[var(--blue-500)]"
+                  : "border-[var(--border-color)] text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)]"
+              }`}
+            >
+              <SparksIcon size={15} />
+            </button>
+          </HoverTooltip>
+        </div>
+
+        {/* AI Search Expanded CTA (matching live step_179_shot_3_live-ai-search.png) */}
+        {aiSearch && (
+          <button
+            type="button"
+            disabled={!search.trim()}
+            onClick={onRunAiSearch}
+            className="bt-anim-ai-expand inline-flex h-8 w-full items-center justify-center gap-2 rounded-[4px] border border-[var(--blue-500)] bg-[var(--blue-500)] px-3 text-[13px] font-medium text-white hover:bg-[var(--blue-600)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+          >
+            <span>Search with AI (Beta)</span>
+            <ArrowRightIcon size={14} />
+          </button>
+        )}
+
+        {showFilterButton && (
+          <button
+            type="button"
+            onClick={onOpenFilters}
+            className={`flex h-9 w-full items-center justify-center gap-2 rounded-[4px] border text-[14px] font-medium cursor-pointer ${
+              hasActiveFilters
+                ? "border-transparent bg-[color-mix(in_srgb,var(--blue-500)_12%,transparent)] text-[var(--blue-500)]"
+                : "border-[var(--border-color)] bg-[var(--foreground-color)] text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)]"
+            }`}
+          >
+            <FilterIcon size={15} />
+            <span>Open Filters</span>
+          </button>
+        )}
+      </div>
+
+      {/* Scrollable Course Cards */}
+      <div
+        onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)}
+        className="bt-no-scrollbar relative z-[1] flex-1 min-h-0 overflow-y-auto px-3 pb-6"
+      >
+        {courses.length === 0 ? (
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+            <p className="m-0 text-[16px] font-medium text-[var(--heading-color)]">
+              No classes found
+            </p>
+            <p className="m-0 text-[14px] leading-relaxed text-[var(--paragraph-color)]">
+              Try adjusting your search query or clearing active filters to see more {semester} courses.
+            </p>
+            <button
+              type="button"
+              onClick={onClearFilters}
+              className="mt-1 inline-flex h-8 items-center rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--blue-500)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+            >
+              Clear filters
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-[10px]">
+            {courses.map((course) => {
+              const isSelected = course.id === selectedCourseId;
+              const letter = getLetterGrade(course.allTimeAverageGrade);
+              const pct = getEnrollmentPercent(course.enrolledCount, course.maxEnroll);
+              const sectionBadge = formatSectionBadge(course.number);
+              const detailPreview = getCourseDetail(course);
+              const article = letter && ["A", "F"].includes(letter[0]) ? "an" : "a";
+
+              return (
+                <div
+                  key={course.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onSelectCourse(course)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSelectCourse(course);
+                    }
+                  }}
+                  className={`group w-full rounded-[8px] border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue-500)] cursor-pointer ${
+                    isSelected
+                      ? "border-[var(--border-color)] bg-[var(--button-hover-color)]"
+                      : "border-[var(--border-color)] bg-[var(--foreground-color)] hover:bg-[var(--button-hover-color)]"
+                  }`}
+                >
+                  {/* Top Row: Subject + CourseNumber + Section Badge | Avg Grade */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="bt-course-heading mb-1 flex items-baseline gap-1.5 text-[16px] leading-none">
+                        <span className="font-[660] text-[var(--heading-color)]">
+                          {course.subject} {course.courseNumber}
+                        </span>
+                        <span className="text-[14px] font-medium text-[var(--paragraph-color)]">
+                          {sectionBadge}
+                        </span>
+                      </div>
+                      <p className="m-0 truncate text-[14px] leading-[1.5] text-[var(--description-color)]">
+                        {course.title}
+                      </p>
+                    </div>
+
+                    {letter && course.allTimeAverageGrade !== null && (
+                      <HoverTooltip
+                        title="Average Grade"
+                        align="end"
+                        openDelay={260}
+                        content={
+                          <>
+                            Students have received {article}{" "}
+                            <span className={`font-medium ${getGradeColorClass(letter)}`}>
+                              {letter} ({course.allTimeAverageGrade.toFixed(3)})
+                            </span>{" "}
+                            in this course on average across all semesters this course has been offered.
+                          </>
+                        }
+                      >
+                        <span
+                          className={`shrink-0 text-[14px] font-semibold leading-none ${getGradeColorClass(letter)}`}
+                        >
+                          {letter}
+                        </span>
+                      </HoverTooltip>
+                    )}
+                  </div>
+
+                  {/* Footer Metadata Row with authentic HoverCards */}
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] leading-none text-[var(--paragraph-color)]">
+                    <HoverTooltip
+                      title="Enrollment"
+                      align="start"
+                      openDelay={260}
+                      content={
+                        <div className="flex flex-col gap-1">
+                          <div>
+                            <span className={`font-medium ${getEnrollmentColorClass(pct)}`}>
+                              {course.enrolledCount}/{course.maxEnroll}
+                            </span>{" "}
+                            students are enrolled in this class for this semester.
+                          </div>
+                          {detailPreview.waitlistedCount > 0 && (
+                            <div>
+                              {detailPreview.waitlistedCount}/
+                              {detailPreview.maxWaitlist || detailPreview.waitlistedCount} students
+                              are on the waitlist.
+                            </div>
+                          )}
+                          <div className="italic text-[var(--paragraph-color)]">
+                            Updated 8 minutes ago.
+                          </div>
+                        </div>
+                      }
+                    >
+                      <span className={`font-medium ${getEnrollmentColorClass(pct)}`}>
+                        {pct}% enrolled
+                      </span>
+                    </HoverTooltip>
+
+                    <span>{formatUnits(course.unitsMin, course.unitsMax)}</span>
+
+                    {course.activeReservedMaxCount > 0 && (
+                      <HoverTooltip
+                        title="Reserved Seating"
+                        align="center"
+                        openDelay={260}
+                        content={
+                          <>
+                            {course.activeReservedMaxCount} out of {course.maxEnroll} seats for this
+                            class are reserved.
+                          </>
+                        }
+                      >
+                        <span className="inline-flex items-center gap-1">
+                          <InfoCircleIcon size={13} className="shrink-0" />
+                          <span>Rsvd</span>
+                        </span>
+                      </HoverTooltip>
+                    )}
+
+                    {course.ratingsCount > 0 && (
+                      <span className="inline-flex items-center gap-1">
+                        <StarIcon size={13} className="shrink-0" />
+                        <span>{course.ratingsCount}</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
