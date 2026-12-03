@@ -22,7 +22,15 @@ import {
 } from "@/lib/berkeleytime/format-utils";
 import { preloadCourseDetails } from "@/lib/berkeleytime/catalog-store";
 import {
+  AI_SEARCH_SAMPLE_PROMPTS,
+  hasSuggestedFilterChanges,
+  type AiSearchErrorResponse,
+  type AiSearchMatch,
+  type AiSearchResponse,
+} from "@/lib/berkeleytime/ai-search";
+import {
   ArrowRightIcon,
+  CloseIcon,
   FilterIcon,
   InfoCircleIcon,
   LockIcon,
@@ -40,6 +48,7 @@ interface CourseListCardProps {
   index: number;
   isSelected: boolean;
   lockedConflictCode: string | null;
+  aiMatch?: AiSearchMatch;
   onSelect: (course: CatalogCourse) => void;
   onArrowNav: (index: number, direction: 1 | -1, el: HTMLElement) => void;
 }
@@ -49,6 +58,7 @@ const CourseListCard = memo(function CourseListCard({
   index,
   isSelected,
   lockedConflictCode,
+  aiMatch,
   onSelect,
   onArrowNav,
 }: CourseListCardProps) {
@@ -195,6 +205,31 @@ const CourseListCard = memo(function CourseListCard({
             </span>
           )}
         </div>
+
+        {/* AI Match Reason & Tags */}
+        {aiMatch && (
+          <div className="mt-2.5 border-t border-[var(--border-color)] pt-2">
+            <div className="flex items-start gap-1.5 text-[12px] leading-[1.45] text-[var(--description-color)]">
+              <SparksIcon
+                size={13}
+                className="mt-[2px] shrink-0 text-[var(--blue-500)]"
+              />
+              <span className="line-clamp-2">{aiMatch.reason}</span>
+            </div>
+            {aiMatch.tags.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {aiMatch.tags.slice(0, 2).map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center rounded-[4px] bg-[color-mix(in_srgb,var(--blue-500)_10%,transparent)] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[var(--blue-500)]"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -205,6 +240,10 @@ interface CourseListProps {
   semester: string;
   search: string;
   aiSearch: boolean;
+  aiLoading?: boolean;
+  aiResult?: AiSearchResponse | null;
+  aiError?: AiSearchErrorResponse | null;
+  aiMatchesById?: Map<string, AiSearchMatch> | null;
   selectedCourseId: string | null;
   hasActiveFilters: boolean;
   showFilterButton: boolean;
@@ -212,6 +251,9 @@ interface CourseListProps {
   onSearchChange: (value: string) => void;
   onToggleAiSearch: () => void;
   onRunAiSearch: () => void;
+  onRunAiPrompt?: (query: string) => void;
+  onClearAiResults?: () => void;
+  onApplyAiFilters?: () => void;
   onSelectCourse: (course: CatalogCourse) => void;
   onOpenFilters: () => void;
   onClearFilters: () => void;
@@ -222,6 +264,10 @@ export const CourseList = memo(function CourseList({
   semester,
   search,
   aiSearch,
+  aiLoading = false,
+  aiResult = null,
+  aiError = null,
+  aiMatchesById = null,
   selectedCourseId,
   hasActiveFilters,
   showFilterButton,
@@ -229,6 +275,9 @@ export const CourseList = memo(function CourseList({
   onSearchChange,
   onToggleAiSearch,
   onRunAiSearch,
+  onRunAiPrompt,
+  onClearAiResults,
+  onApplyAiFilters,
   onSelectCourse,
   onOpenFilters,
   onClearFilters,
@@ -369,12 +418,20 @@ export const CourseList = memo(function CourseList({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && aiSearch && search.trim()) {
+              if (e.key === "Enter" && aiSearch && search.trim() && !aiLoading) {
                 onRunAiSearch();
               }
             }}
-            placeholder={`Search ${semester} classes...`}
-            aria-label={`Search ${semester} classes`}
+            placeholder={
+              aiSearch
+                ? `Ask AI about ${semester} classes...`
+                : `Search ${semester} classes...`
+            }
+            aria-label={
+              aiSearch
+                ? `Ask AI about ${semester} classes`
+                : `Search ${semester} classes`
+            }
             className="h-full w-full min-w-0 border-none bg-transparent text-[14px] text-[var(--heading-color)] outline-none placeholder:text-[var(--paragraph-color)]"
           />
           <HoverTooltip
@@ -401,15 +458,45 @@ export const CourseList = memo(function CourseList({
 
         {/* AI Search Expanded CTA */}
         {aiSearch && (
-          <button
-            type="button"
-            disabled={!search.trim()}
-            onClick={onRunAiSearch}
-            className="bt-anim-ai-expand inline-flex h-8 w-full items-center justify-center gap-2 rounded-[4px] border border-[var(--blue-500)] bg-[var(--blue-500)] px-3 text-[13px] font-medium text-white hover:bg-[var(--blue-600)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-          >
-            <span>Search with AI (Beta)</span>
-            <ArrowRightIcon size={14} />
-          </button>
+          <div className="bt-anim-ai-expand flex flex-col gap-2">
+            <button
+              type="button"
+              disabled={!search.trim() || aiLoading}
+              onClick={onRunAiSearch}
+              className="inline-flex h-8 w-full items-center justify-center gap-2 rounded-[4px] border border-[var(--blue-500)] bg-[var(--blue-500)] px-3 text-[13px] font-medium text-white hover:bg-[var(--blue-600)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            >
+              {aiLoading ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/35 border-t-white"
+                  />
+                  <span>Searching with AI...</span>
+                </>
+              ) : (
+                <>
+                  <span>Search with AI (Beta)</span>
+                  <ArrowRightIcon size={14} />
+                </>
+              )}
+            </button>
+
+            {!aiLoading && !aiResult && !aiError && !search.trim() && onRunAiPrompt && (
+              <div className="flex flex-wrap gap-1.5">
+                {AI_SEARCH_SAMPLE_PROMPTS.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => onRunAiPrompt(item.query)}
+                    className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-color)] bg-[var(--button-color)] px-2 py-1 text-[11px] font-medium text-[var(--secondary-color)] hover:border-[var(--blue-500)]/40 hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer transition-colors"
+                  >
+                    <SparksIcon size={11} className="shrink-0 text-[var(--blue-500)]" />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {showFilterButton && (
@@ -434,21 +521,163 @@ export const CourseList = memo(function CourseList({
         onScroll={handleScroll}
         className="bt-no-scrollbar relative z-[1] flex-1 min-h-0 overflow-y-auto px-3 pb-6"
       >
-        {courses.length === 0 ? (
+        {/* AI Error / Configuration Notice */}
+        {aiSearch && aiError && !aiLoading && (
+          <div
+            role="alert"
+            className="mb-3 rounded-[8px] border border-[var(--red-500)]/35 bg-[color-mix(in_srgb,var(--red-500)_7%,var(--foreground-color))] p-3"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-[13px] font-semibold text-[var(--heading-color)]">
+                {aiError.error === "OPENROUTER_NOT_CONFIGURED"
+                  ? "OpenRouter API Key Required"
+                  : "AI Search Unavailable"}
+              </div>
+              {onClearAiResults && (
+                <button
+                  type="button"
+                  aria-label="Dismiss AI error"
+                  onClick={onClearAiResults}
+                  className="rounded p-0.5 text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
+                >
+                  <CloseIcon size={13} />
+                </button>
+              )}
+            </div>
+            <p className="mt-1 mb-0 text-[12px] leading-[1.5] text-[var(--description-color)]">
+              {aiError.message}
+            </p>
+            <div className="mt-2.5 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onRunAiSearch}
+                className="inline-flex h-7 items-center rounded-[4px] border border-[var(--border-color)] bg-[var(--foreground-color)] px-2.5 text-[12px] font-medium text-[var(--heading-color)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+              >
+                Retry
+              </button>
+              {onClearAiResults && (
+                <button
+                  type="button"
+                  onClick={onClearAiResults}
+                  className="inline-flex h-7 items-center rounded-[4px] px-2 text-[12px] font-medium text-[var(--paragraph-color)] hover:text-[var(--heading-color)] cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* AI Result Summary Banner */}
+        {aiSearch && aiResult && !aiLoading && (
+          <div className="mb-3 rounded-[8px] border border-[var(--blue-500)]/30 bg-[color-mix(in_srgb,var(--blue-500)_6%,var(--foreground-color))] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-[var(--blue-500)]">
+                <SparksIcon size={13} className="shrink-0" />
+                <span className="truncate">
+                  AI Search · {courses.length}{" "}
+                  {courses.length === 1 ? "match" : "matches"}
+                </span>
+              </div>
+              {onClearAiResults && (
+                <button
+                  type="button"
+                  onClick={onClearAiResults}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-[11px] font-medium text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
+                >
+                  <span>Reset</span>
+                  <CloseIcon size={11} />
+                </button>
+              )}
+            </div>
+            <p className="mt-1.5 mb-0 text-[12.5px] leading-[1.5] text-[var(--description-color)]">
+              {aiResult.summary}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              {hasSuggestedFilterChanges(aiResult.suggestedFilters) &&
+                onApplyAiFilters && (
+                  <button
+                    type="button"
+                    onClick={onApplyAiFilters}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-[4px] border border-[var(--blue-500)]/40 bg-[var(--foreground-color)] px-2.5 text-[12px] font-medium text-[var(--blue-500)] hover:bg-[color-mix(in_srgb,var(--blue-500)_10%,var(--foreground-color))] cursor-pointer"
+                  >
+                    <FilterIcon size={12} />
+                    <span>Apply suggested filters</span>
+                  </button>
+                )}
+              <span className="ml-auto text-[11px] text-[var(--label-color)] truncate max-w-[180px]">
+                {aiResult.model}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* AI Loading Skeleton */}
+        {aiSearch && aiLoading ? (
+          <div className="flex flex-col gap-[10px]" aria-busy="true" aria-live="polite">
+            <div className="flex items-center gap-2 rounded-[8px] border border-[var(--blue-500)]/25 bg-[color-mix(in_srgb,var(--blue-500)_5%,var(--foreground-color))] px-3 py-2.5 text-[12.5px] font-medium text-[var(--blue-500)]">
+              <SparksIcon size={14} className="shrink-0 animate-pulse" />
+              <span>Analyzing {semester} courses with AI...</span>
+            </div>
+            {[0, 1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className="rounded-[8px] border border-[var(--border-color)] bg-[var(--foreground-color)] p-4 animate-pulse"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="h-4 w-28 rounded bg-[var(--button-hover-color)]" />
+                  <div className="h-4 w-7 rounded bg-[var(--button-hover-color)]" />
+                </div>
+                <div className="mt-2 h-3.5 w-3/4 rounded bg-[var(--button-hover-color)]" />
+                <div className="mt-3 flex gap-3">
+                  <div className="h-3 w-20 rounded bg-[var(--button-hover-color)]" />
+                  <div className="h-3 w-14 rounded bg-[var(--button-hover-color)]" />
+                </div>
+                <div className="mt-3 border-t border-[var(--border-color)] pt-2">
+                  <div className="h-3 w-full rounded bg-[var(--button-hover-color)]" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : courses.length === 0 ? (
           <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-6 py-12 text-center">
             <p className="m-0 text-[16px] font-medium text-[var(--heading-color)]">
               No classes found
             </p>
             <p className="m-0 text-[14px] leading-relaxed text-[var(--paragraph-color)]">
-              Try adjusting your search query or clearing active filters to see more {semester} courses.
+              {aiResult
+                ? "No AI-matched courses fit the active sidebar filters. Try clearing filters or rephrasing your question."
+                : `Try adjusting your search query or clearing active filters to see more ${semester} courses.`}
             </p>
-            <button
-              type="button"
-              onClick={onClearFilters}
-              className="mt-1 inline-flex h-8 items-center rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--blue-500)] hover:bg-[var(--button-hover-color)] cursor-pointer"
-            >
-              Clear filters
-            </button>
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={onClearFilters}
+                  className="inline-flex h-8 items-center rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--blue-500)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              )}
+              {aiResult && onClearAiResults && (
+                <button
+                  type="button"
+                  onClick={onClearAiResults}
+                  className="inline-flex h-8 items-center rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--heading-color)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+                >
+                  Reset AI results
+                </button>
+              )}
+              {!hasActiveFilters && !aiResult && (
+                <button
+                  type="button"
+                  onClick={onClearFilters}
+                  className="inline-flex h-8 items-center rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--blue-500)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <div className="flex flex-col gap-[10px]">
@@ -467,6 +696,7 @@ export const CourseList = memo(function CourseList({
                   index={idx}
                   isSelected={course.id === selectedCourseId}
                   lockedConflictCode={lockedConflictCode}
+                  aiMatch={aiMatchesById?.get(course.id)}
                   onSelect={onSelectCourse}
                   onArrowNav={handleArrowNav}
                 />

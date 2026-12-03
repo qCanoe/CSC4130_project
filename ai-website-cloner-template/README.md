@@ -28,6 +28,14 @@ Open [http://localhost:3000](http://localhost:3000) in a desktop browser (Chrome
 | `npm run check` | Run ESLint, TypeScript strict check, unit tests, and production build |
 | `npm run generate:data` | Deterministically regenerate `catalog-data.json` and `analytics-data.json` |
 
+### AI Course Search (OpenRouter)
+To enable **AI Search (Beta)** in `/catalog`, copy `.env.example` to `.env.local` and set your [OpenRouter](https://openrouter.ai/keys) API key:
+```bash
+OPENROUTER_API_KEY=sk-or-v1-...
+OPENROUTER_MODEL=openai/gpt-4o-mini
+```
+Restart `npm run dev` after updating `.env.local`.
+
 ### Resetting Sample Data
 Saved schedules, history, bookmarks, alerts, and GradTrak progress persist in `localStorage` (`pp-*` keys). To restore the clean Fall 2026 starting state at any time, click **?** (or press `?`) in the top navigation bar and choose **Reset sample data** (also available under the **CUHK-SZ** account menu).
 

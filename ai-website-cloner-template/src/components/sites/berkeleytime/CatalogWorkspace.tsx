@@ -24,10 +24,16 @@ import {
   subscribeCourseDetailsLoaded,
 } from "@/lib/berkeleytime/catalog-store";
 import {
+  getActiveSchedule,
   loadSchedules,
   subscribeScheduleSync,
   toggleCourseInPrimarySchedule,
 } from "@/lib/berkeleytime/scheduler-store";
+import type {
+  AiSearchErrorResponse,
+  AiSearchMatch,
+  AiSearchResponse,
+} from "@/lib/berkeleytime/ai-search";
 import {
   loadAlertIds,
   loadBookmarkIds,
@@ -85,6 +91,11 @@ export function CatalogWorkspace({
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(() => new Set());
   const [notifyIds, setNotifyIds] = useState<Set<string>>(() => new Set());
   const [scheduleIds, setScheduleIds] = useState<Set<string>>(() => new Set());
+
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResult, setAiResult] = useState<AiSearchResponse | null>(null);
+  const [aiError, setAiError] = useState<AiSearchErrorResponse | null>(null);
+  const aiAbortRef = useRef<AbortController | null>(null);
 
   const [modalInfo, setModalInfo] = useState<{ title: string; body: string } | null>(
     null
@@ -169,17 +180,60 @@ export function CatalogWorkspace({
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      aiAbortRef.current?.abort();
+    };
+  }, []);
+
   const deferredFilters = useDeferredValue(filters);
 
-  const filteredCourses = useMemo(
+  const activeAiResult = useMemo(
     () =>
-      filterAndSortCourses(
-        CATALOG_DATA.courses,
-        deferredFilters,
-        getCoursesForTerm(deferredFilters.semester)
-      ),
-    [deferredFilters]
+      deferredFilters.aiSearch &&
+      aiResult &&
+      aiResult.semester === deferredFilters.semester
+        ? aiResult
+        : null,
+    [deferredFilters.aiSearch, deferredFilters.semester, aiResult]
   );
+
+  const aiMatchesById = useMemo<Map<string, AiSearchMatch> | null>(() => {
+    if (!activeAiResult) return null;
+    const map = new Map<string, AiSearchMatch>();
+    for (const m of activeAiResult.results) {
+      map.set(m.courseId, m);
+    }
+    return map;
+  }, [activeAiResult]);
+
+  const filteredCourses = useMemo(() => {
+    const effectiveFilters = deferredFilters.aiSearch
+      ? { ...deferredFilters, search: "" }
+      : deferredFilters;
+
+    const base = filterAndSortCourses(
+      CATALOG_DATA.courses,
+      effectiveFilters,
+      getCoursesForTerm(deferredFilters.semester)
+    );
+
+    if (!activeAiResult) {
+      return base;
+    }
+
+    const rankById = new Map<string, number>();
+    activeAiResult.results.forEach((m, idx) => {
+      rankById.set(m.courseId, idx);
+    });
+
+    const matched = base.filter((c) => rankById.has(c.id));
+    if (deferredFilters.sortBy === "relevance") {
+      const dir = deferredFilters.sortOrder === "asc" ? -1 : 1;
+      matched.sort((a, b) => ((rankById.get(a.id) ?? 0) - (rankById.get(b.id) ?? 0)) * dir);
+    }
+    return matched;
+  }, [deferredFilters, activeAiResult]);
 
   const selectedCourse = useMemo<CatalogCourse | null>(() => {
     if (!selectedCourseId) return null;
@@ -224,7 +278,17 @@ export function CatalogWorkspace({
       filters.sortBy !== "relevance"
   );
 
+  const filtersRef = useRef(filters);
+  useEffect(() => {
+    filtersRef.current = filters;
+  }, [filters]);
+
   const handleFilterChange = useCallback((patch: Partial<CatalogFilterState>) => {
+    if (patch.semester && patch.semester !== filtersRef.current.semester) {
+      aiAbortRef.current?.abort();
+      setAiLoading(false);
+      setAiError(null);
+    }
     setFilters((prev) => ({ ...prev, ...patch }));
   }, []);
 
@@ -233,6 +297,7 @@ export function CatalogWorkspace({
       ...DEFAULT_FILTERS,
       semester: prev.semester,
       search: prev.search,
+      aiSearch: prev.aiSearch,
     }));
   }, []);
 
@@ -241,18 +306,150 @@ export function CatalogWorkspace({
     [handleFilterChange]
   );
 
-  const handleToggleAiSearch = useCallback(() => {
-    setFilters((prev) => ({ ...prev, aiSearch: !prev.aiSearch }));
+  const handleClearAiResults = useCallback(() => {
+    aiAbortRef.current?.abort();
+    setAiLoading(false);
+    setAiResult(null);
+    setAiError(null);
   }, []);
 
+  const handleToggleAiSearch = useCallback(() => {
+    setFilters((prev) => {
+      const nextAi = !prev.aiSearch;
+      if (!nextAi) {
+        aiAbortRef.current?.abort();
+        setAiLoading(false);
+        setAiResult(null);
+        setAiError(null);
+      }
+      return { ...prev, aiSearch: nextAi };
+    });
+  }, []);
+
+  const executeAiSearch = useCallback(
+    async (overrideQuery?: string) => {
+      const current = filtersRef.current;
+      const query = (overrideQuery ?? current.search).trim();
+      if (!query) {
+        showToast("Enter a topic or question to search with AI");
+        return;
+      }
+
+      if (overrideQuery !== undefined && overrideQuery !== current.search) {
+        setFilters((prev) => ({ ...prev, search: overrideQuery, aiSearch: true }));
+      }
+
+      aiAbortRef.current?.abort();
+      const controller = new AbortController();
+      aiAbortRef.current = controller;
+
+      setAiLoading(true);
+      setAiError(null);
+
+      try {
+        const activeSched = getActiveSchedule(loadSchedules());
+        const lockedCourseCodes = activeSched
+          ? activeSched.classes
+              .filter((c) => c.locked)
+              .map((c) => {
+                const course = getCatalogCourseById(c.courseId);
+                return course ? `${course.subject} ${course.courseNumber}` : null;
+              })
+              .filter((x): x is string => Boolean(x))
+          : [];
+
+        const res = await fetch("/api/ai-search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            query,
+            semester: current.semester,
+            currentFilters: {
+              department: current.department,
+              requirements: current.requirements,
+              levels: current.levels,
+              unitsMin: current.unitsMin,
+              unitsMax: current.unitsMax,
+              days: current.days,
+              startTime: current.startTime,
+              endTime: current.endTime,
+            },
+            lockedCourseCodes,
+          }),
+        });
+
+        const payload = (await res.json().catch(() => null)) as
+          | AiSearchResponse
+          | AiSearchErrorResponse
+          | null;
+
+        if (controller.signal.aborted) return;
+
+        if (!res.ok || !payload || "error" in payload) {
+          const errObj: AiSearchErrorResponse =
+            payload && "error" in payload
+              ? payload
+              : {
+                  error: "OPENROUTER_UPSTREAM_ERROR",
+                  message: `AI search failed (HTTP ${res.status}). Please try again.`,
+                };
+          setAiError(errObj);
+          setAiResult(null);
+          return;
+        }
+
+        setAiResult(payload);
+        setAiError(null);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setAiError({
+          error: "OPENROUTER_UPSTREAM_ERROR",
+          message:
+            err instanceof Error
+              ? err.message
+              : "Network error while contacting AI search.",
+        });
+        setAiResult(null);
+      } finally {
+        if (!controller.signal.aborted) {
+          setAiLoading(false);
+        }
+      }
+    },
+    [showToast]
+  );
+
   const handleRunAiSearch = useCallback(() => {
-    const q = filters.search.trim();
-    showToast(
-      q
-        ? `Filtered ${filteredCoursesRef.current.length} matching classes for "${q}"`
-        : "Enter a topic or question to search with AI"
-    );
-  }, [filters.search, showToast]);
+    void executeAiSearch();
+  }, [executeAiSearch]);
+
+  const handleRunAiPrompt = useCallback(
+    (promptQuery: string) => {
+      void executeAiSearch(promptQuery);
+    },
+    [executeAiSearch]
+  );
+
+  const handleApplyAiFilters = useCallback(() => {
+    const suggested = activeAiResult?.suggestedFilters;
+    if (!suggested) return;
+    setFilters((prev) => ({
+      ...prev,
+      ...(suggested.department !== undefined ? { department: suggested.department } : {}),
+      ...(suggested.requirements !== undefined
+        ? { requirements: suggested.requirements }
+        : {}),
+      ...(suggested.levels !== undefined ? { levels: suggested.levels } : {}),
+      ...(suggested.unitsMin !== undefined ? { unitsMin: suggested.unitsMin } : {}),
+      ...(suggested.unitsMax !== undefined ? { unitsMax: suggested.unitsMax } : {}),
+      ...(suggested.days !== undefined ? { days: suggested.days } : {}),
+      ...(suggested.startTime !== undefined ? { startTime: suggested.startTime } : {}),
+      ...(suggested.endTime !== undefined ? { endTime: suggested.endTime } : {}),
+      ...(suggested.sortBy !== undefined ? { sortBy: suggested.sortBy } : {}),
+    }));
+    showToast("Applied AI-suggested filters");
+  }, [activeAiResult, showToast]);
 
   const handleOpenFilters = useCallback(() => {
     setHasToggledFilters(true);
@@ -386,12 +583,19 @@ export function CatalogWorkspace({
               semester={filters.semester}
               search={filters.search}
               aiSearch={filters.aiSearch}
+              aiLoading={aiLoading}
+              aiResult={activeAiResult}
+              aiError={aiError}
+              aiMatchesById={aiMatchesById}
               selectedCourseId={selectedCourseId}
               hasActiveFilters={hasActiveFilters}
               showFilterButton={false}
               onSearchChange={handleSearchChange}
               onToggleAiSearch={handleToggleAiSearch}
               onRunAiSearch={handleRunAiSearch}
+              onRunAiPrompt={handleRunAiPrompt}
+              onClearAiResults={handleClearAiResults}
+              onApplyAiFilters={handleApplyAiFilters}
               onSelectCourse={handleSelectCourse}
               onOpenFilters={handleOpenFilters}
               onClearFilters={handleClearFilters}
@@ -429,12 +633,19 @@ export function CatalogWorkspace({
                   semester={filters.semester}
                   search={filters.search}
                   aiSearch={filters.aiSearch}
+                  aiLoading={aiLoading}
+                  aiResult={activeAiResult}
+                  aiError={aiError}
+                  aiMatchesById={aiMatchesById}
                   selectedCourseId={selectedCourseId}
                   hasActiveFilters={hasActiveFilters}
                   showFilterButton
                   onSearchChange={handleSearchChange}
                   onToggleAiSearch={handleToggleAiSearch}
                   onRunAiSearch={handleRunAiSearch}
+                  onRunAiPrompt={handleRunAiPrompt}
+                  onClearAiResults={handleClearAiResults}
+                  onApplyAiFilters={handleApplyAiFilters}
                   onSelectCourse={handleSelectCourse}
                   onOpenFilters={handleOpenFilters}
                   onClearFilters={handleClearFilters}
@@ -496,6 +707,10 @@ export function CatalogWorkspace({
                     semester={filters.semester}
                     search={filters.search}
                     aiSearch={filters.aiSearch}
+                    aiLoading={aiLoading}
+                    aiResult={activeAiResult}
+                    aiError={aiError}
+                    aiMatchesById={aiMatchesById}
                     selectedCourseId={selectedCourseId}
                     hasActiveFilters={hasActiveFilters}
                     showFilterButton
@@ -503,6 +718,9 @@ export function CatalogWorkspace({
                     onSearchChange={handleSearchChange}
                     onToggleAiSearch={handleToggleAiSearch}
                     onRunAiSearch={handleRunAiSearch}
+                    onRunAiPrompt={handleRunAiPrompt}
+                    onClearAiResults={handleClearAiResults}
+                    onApplyAiFilters={handleApplyAiFilters}
                     onSelectCourse={handleSelectCourse}
                     onOpenFilters={handleOpenFilters}
                     onClearFilters={handleClearFilters}
