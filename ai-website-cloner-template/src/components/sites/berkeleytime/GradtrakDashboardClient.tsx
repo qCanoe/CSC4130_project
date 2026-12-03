@@ -238,7 +238,7 @@ export function GradtrakDashboardClient() {
       title: course.title,
       units: course.units,
       grading: "Graded",
-      credit: "UC Berkeley",
+      credit: "CUHK-SZ",
       labelIds: [],
       isCustom: false,
       requirements: course.requirements,

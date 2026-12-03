@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { GradtrakDashboardClient } from "@/components/sites/berkeleytime/GradtrakDashboardClient";
 
 export const metadata: Metadata = {
-  title: "GradTrak | Berkeleytime",
+  title: "GradTrak | PlanPlayground",
   description:
-    "Plan your 4-year UC Berkeley degree roadmap, track UC/College/Major requirements, and organize semesters with Berkeleytime GradTrak.",
+    "Plan your 4-year CUHK-SZ degree roadmap, track University Core, School Package, and Major requirements with PlanPlayground GradTrak.",
 };
 
 export default function GradtrakDashboardPage() {

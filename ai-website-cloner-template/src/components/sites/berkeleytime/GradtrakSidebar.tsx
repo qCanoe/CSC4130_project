@@ -140,7 +140,7 @@ function RequirementLeaf({
                   {matchingClasses.map((cls) => (
                     <span
                       key={cls.id}
-                      className="inline-flex items-center rounded bg-[var(--backdrop-color)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--heading-color)] border border-[var(--border-color)]"
+                      className="inline-flex items-center rounded bg-[var(--backdrop-color)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--heading-color)] border border-[var(--border-color)] tabular-nums"
                     >
                       {cls.courseCode}
                     </span>
@@ -171,11 +171,9 @@ export function GradtrakSidebar({
   };
 
   const stats = getPlanStats(plan);
-  const elwMatches = stats.allClasses.filter((c) => classMatchesTag(c, "Entry Level Writing"));
-  const ahaiMatches = stats.allClasses.filter((c) =>
-    classMatchesTag(c, "American History or American Institutions")
-  );
-  const acMatches = stats.allClasses.filter((c) => classMatchesTag(c, "American Cultures"));
+  const engMatches = stats.allClasses.filter((c) => classMatchesTag(c, "English Communication"));
+  const chnMatches = stats.allClasses.filter((c) => classMatchesTag(c, "University Chinese"));
+  const pedMatches = stats.allClasses.filter((c) => classMatchesTag(c, "Physical Education"));
 
   return (
     <aside
@@ -249,35 +247,35 @@ export function GradtrakSidebar({
               <div className="flex items-start gap-2">
                 <InfoCircleIcon size={15} className="mt-0.5 shrink-0 text-[var(--paragraph-color)]" />
                 <span>
-                  Requirements may not be 100% accurate. Always verify with an academic advisor or
-                  CalCentral.
+                  Requirements are modeled on CUHK-SZ undergraduate guidelines. Always verify with
+                  your academic advisor or SIS.
                 </span>
               </div>
             </div>
           </div>
 
           {/* Legend Row */}
-          <div className="border-b border-[var(--border-color)] px-5 pt-2 pb-2.5">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--paragraph-color)]">
-              <span className="inline-flex items-center gap-1">
+          <div className="border-b border-[var(--border-color)] bg-[var(--backdrop-color)]/45 px-5 py-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-[var(--paragraph-color)]">
+              <span className="inline-flex items-center gap-1.5">
                 <CheckIcon size={12} className="text-[var(--emerald-500)]" />
                 <span>Fulfilled</span>
               </span>
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1.5">
                 <CheckIcon size={12} className="text-[var(--heading-color)]" />
                 <span>Manually marked</span>
               </span>
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-3.5 w-3.5 rounded-[3px] border border-dashed border-[var(--paragraph-color)]/45" />
                 <span>Not fulfilled</span>
               </span>
             </div>
-            <div className="mt-2 text-right text-[11px] italic text-[var(--paragraph-color)]">
-              Click ✓ to toggle
+            <div className="mt-1.5 text-[12px] text-[var(--label-color)]">
+              Click any checkmark inside a requirement section to toggle manual status.
             </div>
           </div>
 
-          {/* 1. UC REQUIREMENTS Accordion */}
+          {/* 1. CUHK-SZ UNIVERSITY CORE Accordion */}
           <div className="border-b border-[var(--border-color)]">
             <button
               type="button"
@@ -285,7 +283,7 @@ export function GradtrakSidebar({
               onClick={() => toggleSection("uc")}
               className="flex w-full items-center justify-between px-5 py-4 text-left text-[12px] font-semibold uppercase tracking-[0.03em] text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)]/60 transition-colors cursor-pointer"
             >
-              <span>UC REQUIREMENTS</span>
+              <span>UNIVERSITY CORE REQUIREMENTS</span>
               <span
                 className={`transition-transform duration-200 ease-out ${
                   openSections.uc ? "rotate-90" : "rotate-0"
@@ -298,41 +296,41 @@ export function GradtrakSidebar({
               <div className="bt-accordion-inner">
                 <div className="space-y-1.5 px-5 pb-4">
                   <RequirementLeaf
-                    reqId="uc-elw"
-                    label="Entry Level Writing"
-                    current={elwMatches.length}
-                    target={1}
+                    reqId="uc-eng"
+                    label="English Communication (ENG 1001 & 2001)"
+                    current={engMatches.length}
+                    target={2}
                     unitKind="courses"
-                    matchingClasses={elwMatches}
-                    manuallyFulfilled={!!plan.manualFulfilled["uc-elw"]}
+                    matchingClasses={engMatches}
+                    manuallyFulfilled={!!plan.manualFulfilled["uc-eng"]}
                     onToggleManual={onToggleManualRequirement}
                     defaultExpanded={true}
                   />
                   <RequirementLeaf
-                    reqId="uc-ahai"
-                    label="American History or American Institutions"
-                    current={ahaiMatches.length}
+                    reqId="uc-chn"
+                    label="University Chinese (CHN 1001)"
+                    current={chnMatches.length}
                     target={1}
                     unitKind="courses"
-                    matchingClasses={ahaiMatches}
-                    manuallyFulfilled={!!plan.manualFulfilled["uc-ahai"]}
+                    matchingClasses={chnMatches}
+                    manuallyFulfilled={!!plan.manualFulfilled["uc-chn"]}
                     onToggleManual={onToggleManualRequirement}
                     defaultExpanded={false}
                   />
                   <RequirementLeaf
-                    reqId="uc-ac"
-                    label="American Cultures"
-                    current={acMatches.length}
+                    reqId="uc-ped"
+                    label="Physical Education (PED)"
+                    current={pedMatches.length}
                     target={1}
                     unitKind="courses"
-                    matchingClasses={acMatches}
-                    manuallyFulfilled={!!plan.manualFulfilled["uc-ac"]}
+                    matchingClasses={pedMatches}
+                    manuallyFulfilled={!!plan.manualFulfilled["uc-ped"]}
                     onToggleManual={onToggleManualRequirement}
                     defaultExpanded={false}
                   />
                   <RequirementLeaf
                     reqId="uc-min-units"
-                    label="Minimum Total Units"
+                    label="Minimum Total Units (CUHK-SZ Graduation)"
                     current={stats.totalUnits}
                     target={120}
                     unitKind="units"

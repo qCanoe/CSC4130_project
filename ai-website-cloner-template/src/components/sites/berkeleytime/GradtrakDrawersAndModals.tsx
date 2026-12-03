@@ -66,7 +66,7 @@ export function CreateCustomClassDrawer({
     editingClass?.grading ?? "Graded"
   );
   const [credit, setCredit] = useState<GradtrakCreditType>(
-    editingClass?.credit ?? "UC Berkeley"
+    editingClass?.credit ?? "CUHK-SZ"
   );
   const [tagsOpen, setTagsOpen] = useState(false);
 
@@ -265,7 +265,7 @@ export function CreateCustomClassDrawer({
               CREDIT
             </div>
             <div className="space-y-2">
-              {(["UC Berkeley", "Transfer"] as const).map((opt) => (
+              {(["CUHK-SZ", "Transfer"] as const).map((opt) => (
                 <label
                   key={opt}
                   className="flex items-center gap-2.5 text-[14px] text-[var(--heading-color)] cursor-pointer"

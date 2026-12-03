@@ -388,7 +388,7 @@ export function GradtrakSemesterBlock({
                       </div>
                     ) : (
                       <div className="px-3.5 py-2 text-[12px] text-[var(--paragraph-color)]">
-                        Try &ldquo;CS 61A&rdquo;, &ldquo;DATA C8&rdquo;, &ldquo;ECON 1&rdquo;...
+                        Try &ldquo;CSC 3150&rdquo;, &ldquo;DDA 3020&rdquo;, &ldquo;MAT 2040&rdquo;...
                       </div>
                     )}
                   </div>
