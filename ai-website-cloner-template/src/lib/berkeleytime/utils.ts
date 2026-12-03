@@ -82,6 +82,9 @@ export function formatUnits(min: number, max: number): string {
 }
 
 export function formatSectionBadge(number: string): string {
+  if (/^[A-Za-z]+$/.test(number.trim())) {
+    return `#${number.trim().toUpperCase()}`;
+  }
   const digits = number.replace(/^0+/, "");
   const padded = digits.length === 1 ? `0${digits}` : digits || number;
   return `#${padded}`;
@@ -140,14 +143,20 @@ export function formatMeetingTime(meeting: MeetingSlot | undefined): string {
 export function formatLocationName(raw: string | null | undefined): string {
   if (!raw) return "No Data";
   return raw
-    .replace(/^Wheeler\b(?! Hall)/, "Wheeler Hall")
-    .replace(/^Dwinelle\b(?! Hall)/, "Dwinelle Hall")
-    .replace(/^Pimentel\b(?! Hall)/, "Pimentel Hall")
-    .replace(/^Evans\b(?! Hall)/, "Evans Hall")
-    .replace(/^Soda\b(?! Hall)/, "Soda Hall")
-    .replace(/^Cory\b(?! Hall)/, "Cory Hall")
-    .replace(/^VLSB\b/, "Valley Life Sciences Building")
-    .replace(/^Valley Life Sciences\b(?! Building)/, "Valley Life Sciences Building");
+    .replace(/^TXA\b/, "Teaching Complex A")
+    .replace(/^TXB\b/, "Teaching Complex B")
+    .replace(/^TA\b/, "Teaching Building A")
+    .replace(/^TB\b/, "Teaching Building B")
+    .replace(/^TC\b/, "Teaching Building C")
+    .replace(/^TD\b/, "Teaching Building D")
+    .replace(/^ZX\b/, "Zhi Xin Building")
+    .replace(/^RA\b/, "Research Building A")
+    .replace(/^RB\b/, "Research Building B")
+    .replace(/^DY\b/, "Daoyuan Building")
+    .replace(/^LIB\b/, "University Library")
+    .replace(/^MED\b/, "School of Medicine Building")
+    .replace(/^MUS\b/, "Conservatory of Music")
+    .replace(/^SC\b/, "Sports Complex");
 }
 
 export function formatFinalExam(code: string | null | undefined): string {
@@ -200,7 +209,7 @@ export const DEFAULT_FILTERS: CatalogFilterState = {
   aiSearch: false,
   sortBy: "relevance",
   sortOrder: "desc",
-  semester: "Spring 2027",
+  semester: "Fall 2026",
   department: null,
   requirements: [],
   levels: [],
@@ -225,14 +234,14 @@ export function filterAndSortCourses(
   const [semName, yearStr] = filters.semester.split(" ");
   const targetYear = parseInt(yearStr, 10);
 
-  // Use courses from exact semester if present in snapshot; otherwise adapt Spring 2027 set for historical preview
+  // Use courses from exact semester if present in snapshot; otherwise adapt Fall 2026 set for historical preview
   const exactTerm = courses.filter(
     (c) => c.semester === semName && c.year === targetYear
   );
   const pool =
     exactTerm.length > 0
       ? exactTerm
-      : courses.filter((c) => c.semester === "Spring" && c.year === 2027);
+      : courses.filter((c) => c.semester === "Fall" && c.year === 2026);
 
   const query = filters.search.trim().toLowerCase();
   const minStart = toMinutes(filters.startTime);
@@ -330,12 +339,12 @@ export function getCourseDetail(course: CatalogCourse): CourseDetailData {
   const avg = course.allTimeAverageGrade ?? 3.5;
   const pct = getEnrollmentPercent(course.enrolledCount, course.maxEnroll);
   return {
-    description: `${course.title}. Offered by UC Berkeley (${course.subject} ${course.courseNumber}) for ${formatUnits(course.unitsMin, course.unitsMax)}.`,
+    description: `${course.title}. Offered at CUHK-SZ (${course.subject} ${course.courseNumber}) for ${formatUnits(course.unitsMin, course.unitsMax)}.`,
     classNotes: [],
     prerequisites: null,
     finalExam: "Y",
-    gradingBasis: "OPT",
-    ccn: String(21000 + ((course.rank * 317) % 14000)),
+    gradingBasis: "GRD",
+    ccn: String(4100 + ((course.rank * 7) % 900)),
     waitlistedCount: pct >= 95 ? Math.round(course.maxEnroll * 0.12) : 0,
     maxWaitlist: Math.round(course.maxEnroll * 0.25),
     enrolledCount: course.enrolledCount,
@@ -345,7 +354,7 @@ export function getCourseDetail(course: CatalogCourse): CourseDetailData {
       course.activeReservedMaxCount > 0
         ? [
             {
-              group: `${course.subject} Major & Priority Students`,
+              group: `${course.subject} Major & School Priority`,
               enrolled: Math.min(course.enrolledCount, course.activeReservedMaxCount),
               maxEnroll: course.activeReservedMaxCount,
             },
@@ -353,8 +362,8 @@ export function getCourseDetail(course: CatalogCourse): CourseDetailData {
         : [],
     primaryMeetings: course.meetings.map((m) => ({
       ...m,
-      location: "Wheeler Hall 150",
-      instructors: ["UC Berkeley Faculty"],
+      location: "TD 103",
+      instructors: ["CUHK-SZ Faculty"],
     })),
     attendance:
       course.ratingsCount > 0

@@ -3,10 +3,10 @@
 import { buildCourseUrl, CATALOG_DATA } from "./utils";
 import type { CatalogCourse } from "./types";
 
-const BOOKMARKS_KEY = "bt-bookmarks";
-const ALERTS_KEY = "bt-alerts";
-const BOOKMARKS_EVENT = "bt-bookmarks-updated";
-const ALERTS_EVENT = "bt-alerts-updated";
+const BOOKMARKS_KEY = "pp-bookmarks";
+const ALERTS_KEY = "pp-alerts";
+const BOOKMARKS_EVENT = "pp-bookmarks-updated";
+const ALERTS_EVENT = "pp-alerts-updated";
 
 function readIdList(key: string): string[] {
   if (typeof window === "undefined") return [];
@@ -98,8 +98,8 @@ export function subscribeAlertsSync(listener: () => void): () => void {
 }
 
 /**
- * Resolves a course code like "COMPSCI 61A" or "DATA C8" to its local Catalog URL.
- * Prefers the latest offering (e.g. Spring 2027), falling back to `/catalog`.
+ * Resolves a course code like "CSC 3150" or "DDA 3020" to its local Catalog URL.
+ * Prefers the latest offering (e.g. Fall 2026), falling back to `/catalog`.
  */
 export function findCatalogCourseUrlByCode(courseCode: string): string {
   const norm = courseCode.trim().toUpperCase().replace(/\s+/g, " ");
@@ -108,9 +108,9 @@ export function findCatalogCourseUrlByCode(courseCode: string): string {
     (c) => `${c.subject} ${c.courseNumber}`.toUpperCase() === norm
   );
   if (matches.length === 0) return "/catalog";
-  // Prefer Spring 2027, otherwise highest year
+  // Prefer Fall 2026, otherwise highest year
   const preferred =
-    matches.find((c) => c.year === 2027 && c.semester === "Spring") ??
+    matches.find((c) => c.year === 2026 && c.semester === "Fall") ??
     [...matches].sort((a, b) => b.year - a.year)[0];
   return buildCourseUrl(preferred);
 }

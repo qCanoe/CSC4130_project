@@ -53,37 +53,24 @@ export interface AnalyticsCourse {
 }
 
 const FALLBACK_INSTRUCTORS: Record<string, string[]> = {
-  "COMPSCI 70": ["Satish Rao", "Joshua Hug", "Babak Ayazifar", "Alistair Sinclair", "Sanjit Seshia"],
-  "COMPSCI 188": ["Pieter Abbeel", "Dan Klein", "Stuart Russell", "Anca Dragan"],
-  "COMPSCI 189": ["Jonathan Shewchuk", "Jennifer Listgarten", "Jitendra Malik"],
-  "DATA C8": ["Ani Adhikari", "John DeNero", "David Wagner", "Swupnil Sahai"],
-  "DATA C100": ["Joseph Gonzalez", "Fernando Perez", "Narges Norouzi", "Lisa Yan"],
-  "DATA C140": ["Ani Adhikari", "Jim Pitman"],
-  "MATH 51": ["Alexander Paulin", "Zvezdelina Stankova", "Emiliano Gomez"],
-  "MATH 52": ["Alexander Paulin", "Kelli Talaska", "Michael Hutchings"],
-  "MATH 53": ["Sethian James", "Michael Christ", "Edward Frenkel"],
-  "MATH 54": ["Alexander Paulin", "Nikhil Srivastava", "Lin Lin"],
-  "ECON 1": ["Martha Olney", "James Campbell", "Ben Handel"],
-  "ECON 100A": ["James Campbell", "Stefano DellaVigna", "Benjamin Schoefer"],
-  "ECON 100B": ["Christina Romer", "David Romer", "Yuriy Gorodnichenko"],
-  "STAT 20": ["Andrew Bray", "Jeremy Sanchez", "Shobhana Stoyanov"],
-  "STAT 134": ["Adam Lucas", "Hank Ibser", "Ani Adhikari"],
-  "PHYSICS 7A": ["Alessandra Lanzara", "Achim Kempf", "Bogdan Stankovic"],
-  "PHYSICS 7B": ["Alessandra Lanzara", "Michael Zaletel", "Feng Wang"],
-  "CHEM 1A": ["Pete Marsden", "MaryAnn Robak", "Anne Baranger"],
-  "CHEM 3A": ["Peter Vollhardt", "MaryAnn Robak", "Pete Marsden"],
-  "BIOLOGY 1A": ["Mike Meighan", "Gary Firestone", "Robert Fischer"],
-  "ESPM 50AC": ["Kurt Spreyer", "Keith Gilless"],
-  "COGSCI 1": ["David Presti", "Terry Regier"],
-  "ASTRON C10": ["Alex Filippenko"],
-  "UGBA 135": ["Terrance Odean", "Selina Cha"],
+  "CSC 3150": ["Prof. Wei-Chung Hsu", "Prof. Yeh-Ching Chung", "Prof. Pinjia He"],
+  "CSC 3170": ["Prof. Xiaokui Xiao", "Prof. Fangxin Wang"],
+  "CSC 4130": ["Prof. Mingming Fan", "Prof. Yuhang Zhao"],
+  "CSC 3100": ["Prof. Shenghao Yang", "Prof. Jian Li", "Prof. Zizhuo Wang"],
+  "CSC 3050": ["Prof. Wei-Chung Hsu", "Prof. Tsung-Yi Ho"],
+  "CSC 4001": ["Prof. Pinjia He", "Prof. Junfeng Yang"],
+  "CSC 3180": ["Prof. Haizhou Li", "Prof. Benyou Wang"],
+  "CSC 4120": ["Prof. Caihua Chen", "Prof. Chenye Wu"],
+  "MAT 2040": ["Prof. Dongdong Ge", "Prof. Ruoyu Sun"],
+  "STA 2001": ["Prof. Qiang Yao", "Prof. Jianfeng Yao", "Prof. Junhui Wang"],
+  "DDA 3020": ["Prof. Baoyuan Wu", "Prof. Tongxin Li"],
 };
 
 const GENERIC_INSTRUCTORS = [
-  "Alex Chen",
-  "Sarah Jenkins",
-  "David Park",
-  "Rachel Morales",
+  "Prof. Wei-Chung Hsu",
+  "Prof. Mingming Fan",
+  "Prof. Shenghao Yang",
+  "Prof. Tongxin Li",
 ];
 
 function hashString(str: string): number {
@@ -108,33 +95,6 @@ export const ANALYTICS_COURSES: AnalyticsCourse[] = RAW_COURSES.map((course) => 
       instructors: [picked],
     };
   });
-
-  // Ensure COMPSCI 61B has Spring 2022 Paul Hilfinger (verified live example)
-  if (
-    course.code === "COMPSCI 61B" &&
-    !offerings.some((o) => o.semester === "Spring" && o.year === 2022 && o.instructors.includes("Paul Hilfinger"))
-  ) {
-    const existing = offerings.find((o) => o.semester === "Spring" && o.year === 2022);
-    if (existing) {
-      existing.instructors = ["Paul Hilfinger", ...existing.instructors];
-    } else {
-      offerings.push({
-        semester: "Spring",
-        year: 2022,
-        sessionId: "1",
-        sectionNumber: "001",
-        instructors: ["Paul Hilfinger"],
-      });
-    }
-  }
-
-  // Ensure COMPSCI 70 has Fall 2024 Joshua Hug (verified live example)
-  if (course.code === "COMPSCI 70") {
-    const f24 = offerings.find((o) => o.semester === "Fall" && o.year === 2024);
-    if (f24 && !f24.instructors.includes("Joshua Hug")) {
-      f24.instructors = ["Joshua Hug", ...f24.instructors];
-    }
-  }
 
   return {
     ...course,
@@ -306,43 +266,6 @@ export function computeGradeDistributionForSlice(
   const courseAvgComputed =
     course.allTimeAverage ?? computeGpaFromCounts(baseCounts).avg;
 
-  // Special verified live slice: COMPSCI 61B Spring 2022 Paul Hilfinger
-  if (
-    course.code === "COMPSCI 61B" &&
-    semester === "Spring 2022" &&
-    instructor === "Paul Hilfinger"
-  ) {
-    const hilfCounts: Array<{ letter: string; count: number }> = [
-      { letter: "A+", count: 162 },
-      { letter: "A", count: 764 },
-      { letter: "A-", count: 132 },
-      { letter: "B+", count: 76 },
-      { letter: "B", count: 64 },
-      { letter: "B-", count: 44 },
-      { letter: "C+", count: 42 },
-      { letter: "C", count: 29 },
-      { letter: "C-", count: 21 },
-      { letter: "D+", count: 4 },
-      { letter: "D", count: 5 },
-      { letter: "D-", count: 2 },
-      { letter: "F", count: 42 },
-      { letter: "P", count: 21 },
-      { letter: "NP", count: 22 },
-    ];
-    const total = hilfCounts.reduce((s, b) => s + b.count, 0);
-    const { letterTotal } = computeGpaFromCounts(hilfCounts);
-    return {
-      buckets: hilfCounts.map((b) => ({
-        ...b,
-        pct: total > 0 ? Number(((b.count / total) * 100).toFixed(1)) : 0,
-      })),
-      courseAverage: courseAvgComputed ?? 3.348,
-      sectionAverage: 3.56,
-      totalGrades: total,
-      letterGradesTotal: letterTotal,
-    };
-  }
-
   let activeCounts = baseCounts;
 
   // Deterministic realistic term/instructor slice variation
@@ -485,19 +408,16 @@ export function getEnrollmentHistoryForTerm(
   }
 
   // Synthesize rich multi-day historical enrollment curve (Day 1 -> Day 193)
-  // modeled closely on UC Berkeley Phase 1 / Phase 2 / Adjustment trajectories
+  // modeled on CUHK-SZ SIS Phase 1 / General Round / Add-Drop trajectories
   const seed = hashString(`${course.code}-${semKey}`);
   const baseCap = Math.max(
     40,
-    course.maxEnroll > 0 ? course.maxEnroll : 120 + (seed % 700)
+    course.maxEnroll > 0 ? course.maxEnroll : 90 + (seed % 120)
   );
   const initCap = Math.round(baseCap * (0.86 + ((seed % 9) * 0.01)));
-  const capBump = Math.max(15, Math.round(initCap * (0.08 + ((seed % 8) * 0.015))));
+  const capBump = Math.max(5, Math.round(initCap * (0.08 + ((seed % 8) * 0.015))));
   const finalCap = initCap + capBump;
-  const targetFinalPct =
-    course.code === "DATA C8" && semKey === "Fall 2024"
-      ? 105
-      : Math.min(106, Math.max(62, Math.round(78 + (seed % 26))));
+  const targetFinalPct = Math.min(104, Math.max(62, Math.round(78 + (seed % 26))));
 
   const startMs = getSemesterEnrollmentStartMs(semester, year);
   const capBumpDay = 82 + (seed % 58); // e.g., between Day 82 and Day 139

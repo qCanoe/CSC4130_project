@@ -1,6 +1,7 @@
 "use client";
 
 import { CATALOG_DATA, getCourseDetail } from "./utils";
+import { getSisWindow } from "./plan-logic";
 
 export type ScheduleColor =
   | "gray"
@@ -36,6 +37,7 @@ export interface ScheduledClassEntry {
   courseId: string;
   color: ScheduleColor;
   hidden?: boolean;
+  locked?: boolean;
   selectedSectionId?: string | null;
 }
 
@@ -54,99 +56,144 @@ export interface CustomScheduleEvent {
 export interface UserSchedule {
   id: string;
   name: string;
-  semester: string; // e.g. "Spring 2027"
+  semester: string; // e.g. "Fall 2026"
   classes: ScheduledClassEntry[];
   events: CustomScheduleEvent[];
+  isActivePlan?: boolean;
   updatedAt: string;
 }
 
-const SCHEDULES_STORAGE_KEY = "bt-schedules-v1";
-const AUTH_STORAGE_KEY = "bt-demo-auth";
-const SYNC_EVENT = "bt-schedules-updated";
+export interface ScheduleHistorySnapshot {
+  id: string;
+  label: string;
+  timestamp: string;
+  schedules: UserSchedule[];
+}
 
-export function createDefaultSchedules(): UserSchedule[] {
-  const findId = (subj: string, num: string, sem = "Spring") =>
+const SCHEDULES_STORAGE_KEY = "pp-schedules-v1";
+const HISTORY_STORAGE_KEY = "pp-history-v1";
+const RELEASED_SEATS_KEY = "pp-released-seats-v1";
+const PREVIEW_TIP_SEEN_KEY = "pp-preview-tip-seen-v1";
+const AUTH_STORAGE_KEY = "pp-demo-auth";
+const SYNC_EVENT = "pp-schedules-updated";
+
+export function getBaseClassesForTerm(semester: string): ScheduledClassEntry[] {
+  const findId = (subj: string, num: string, sec = "A", sem = "Fall", yr = 2026) =>
     CATALOG_DATA.courses.find(
       (c) =>
         c.subject === subj &&
         c.courseNumber === num &&
-        c.semester === sem
+        c.number === sec &&
+        c.semester === sem &&
+        c.year === yr
     )?.id ?? null;
 
-  const cs61b = findId("COMPSCI", "61B");
-  const data8 = findId("DATA", "C8");
-  const espm50 = findId("ESPM", "50AC");
-  const math54 = findId("MATH", "54");
-  const econ1 = findId("ECON", "1");
-  const cs61a = findId("COMPSCI", "61A");
-
-  const mainClasses: ScheduledClassEntry[] = [];
-  if (cs61b) {
-    const d = getCourseDetail(CATALOG_DATA.courses.find((c) => c.id === cs61b)!);
-    mainClasses.push({
-      courseId: cs61b,
-      color: "blue",
-      selectedSectionId: d.sections[0]?.sectionId ?? null,
-    });
-  }
-  if (data8) {
-    mainClasses.push({ courseId: data8, color: "purple", selectedSectionId: null });
-  }
-  if (espm50) {
-    const d = getCourseDetail(CATALOG_DATA.courses.find((c) => c.id === espm50)!);
-    mainClasses.push({
-      courseId: espm50,
-      color: "green",
-      selectedSectionId: d.sections[0]?.sectionId ?? null,
-    });
+  if (semester === "Spring 2027") {
+    const spCsc3180 = findId("CSC", "3180", "A", "Spring", 2027);
+    const spCsc4120 = findId("CSC", "4120", "B", "Spring", 2027);
+    const spDda3020 = findId("DDA", "3020", "B", "Spring", 2027);
+    const springClasses: ScheduledClassEntry[] = [];
+    if (spCsc3180) springClasses.push({ courseId: spCsc3180, color: "blue", locked: true, selectedSectionId: null });
+    if (spCsc4120) springClasses.push({ courseId: spCsc4120, color: "purple", selectedSectionId: null });
+    if (spDda3020) springClasses.push({ courseId: spDda3020, color: "green", selectedSectionId: null });
+    return springClasses;
   }
 
-  const backupClasses: ScheduledClassEntry[] = [];
-  if (math54) backupClasses.push({ courseId: math54, color: "orange", selectedSectionId: null });
-  if (econ1) backupClasses.push({ courseId: econ1, color: "pink", selectedSectionId: null });
-  if (cs61a) backupClasses.push({ courseId: cs61a, color: "blue", selectedSectionId: null });
+  // Default Fall 2026: 5 base classes aligned with CSC4130-Team4-Final/app/src/data/catalog.ts
+  const csc4130 = findId("CSC", "4130", "A");
+  const csc3170 = findId("CSC", "3170", "A");
+  const eng2001 = findId("ENG", "2001", "A");
+  const cec3000 = findId("CEC", "3000", "A");
+  const gea2000 = findId("GEA", "2000", "A");
 
-  const fallFirst = CATALOG_DATA.courses.filter((c) => c.semester === "Fall").slice(0, 2);
-  const fallClasses: ScheduledClassEntry[] = fallFirst.map((c, i) => ({
-    courseId: c.id,
-    color: i === 0 ? "purple" : "green",
-    selectedSectionId: null,
-  }));
+  const baseClasses: ScheduledClassEntry[] = [];
+  if (csc4130) baseClasses.push({ courseId: csc4130, color: "blue", selectedSectionId: null });
+  if (csc3170) baseClasses.push({ courseId: csc3170, color: "gray", locked: true, selectedSectionId: null });
+  if (eng2001) baseClasses.push({ courseId: eng2001, color: "purple", selectedSectionId: null });
+  if (cec3000) baseClasses.push({ courseId: cec3000, color: "cyan", selectedSectionId: null });
+  if (gea2000) baseClasses.push({ courseId: gea2000, color: "orange", selectedSectionId: null });
+  return baseClasses;
+}
+
+export function createDefaultSchedules(): UserSchedule[] {
+  const findId = (subj: string, num: string, sec = "A", sem = "Fall", yr = 2026) =>
+    CATALOG_DATA.courses.find(
+      (c) =>
+        c.subject === subj &&
+        c.courseNumber === num &&
+        c.number === sec &&
+        c.semester === sem &&
+        c.year === yr
+    )?.id ?? null;
+
+  // 5 base classes aligned with CSC4130-Team4-Final/app/src/data/catalog.ts
+  const csc4130 = findId("CSC", "4130", "A");
+  const csc3170 = findId("CSC", "3170", "A");
+  const eng2001 = findId("ENG", "2001", "A");
+  const cec3000 = findId("CEC", "3000", "A");
+  const gea2000 = findId("GEA", "2000", "A");
+
+  const csc3150A = findId("CSC", "3150", "A");
+  const csc3150B = findId("CSC", "3150", "B");
+
+  const baseClasses: ScheduledClassEntry[] = [];
+  if (csc4130) baseClasses.push({ courseId: csc4130, color: "blue", selectedSectionId: null });
+  if (csc3170) baseClasses.push({ courseId: csc3170, color: "gray", locked: true, selectedSectionId: null });
+  if (eng2001) baseClasses.push({ courseId: eng2001, color: "purple", selectedSectionId: null });
+  if (cec3000) baseClasses.push({ courseId: cec3000, color: "cyan", selectedSectionId: null });
+  if (gea2000) baseClasses.push({ courseId: gea2000, color: "orange", selectedSectionId: null });
+
+  const optionAClasses: ScheduledClassEntry[] = baseClasses.map((c) => ({ ...c }));
+  if (csc3150A) {
+    optionAClasses.push({ courseId: csc3150A, color: "green", selectedSectionId: null });
+  }
+
+  const optionBClasses: ScheduledClassEntry[] = baseClasses.map((c) => ({ ...c }));
+  if (csc3150B) {
+    optionBClasses.push({ courseId: csc3150B, color: "green", selectedSectionId: null });
+  }
+
+  const spCsc3180 = findId("CSC", "3180", "A", "Spring", 2027);
+  const spCsc4120 = findId("CSC", "4120", "B", "Spring", 2027);
+  const spDda3020 = findId("DDA", "3020", "B", "Spring", 2027);
+  const springClasses: ScheduledClassEntry[] = [];
+  if (spCsc3180) springClasses.push({ courseId: spCsc3180, color: "blue", selectedSectionId: null });
+  if (spCsc4120) springClasses.push({ courseId: spCsc4120, color: "purple", selectedSectionId: null });
+  if (spDda3020) springClasses.push({ courseId: spDda3020, color: "green", selectedSectionId: null });
 
   return [
     {
-      id: "spring-2027-main",
-      name: "Spring 2027 Main",
-      semester: "Spring 2027",
-      classes: mainClasses,
-      events: [
-        {
-          id: "evt-study",
-          title: "CS 61B Office Hours",
-          days: [false, true, false, true, false, false, false],
-          startTime: "16:00:00",
-          endTime: "17:30:00",
-          color: "orange",
-          location: "Soda Hall 273",
-        },
-      ],
+      id: "fall-2026-main",
+      name: "Fall 2026 · My Plan",
+      semester: "Fall 2026",
+      classes: baseClasses,
+      events: [],
+      isActivePlan: true,
       updatedAt: "2026-12-01T10:00:00.000Z",
     },
     {
-      id: "spring-2027-backup",
-      name: "Backup Plan B",
-      semester: "Spring 2027",
-      classes: backupClasses,
+      id: "fall-2026-option-a",
+      name: "Option 1 · CSC 3150 #A",
+      semester: "Fall 2026",
+      classes: optionAClasses,
+      events: [],
+      updatedAt: "2026-12-01T09:30:00.000Z",
+    },
+    {
+      id: "fall-2026-option-b",
+      name: "Option 2 · CSC 3150 #B",
+      semester: "Fall 2026",
+      classes: optionBClasses,
       events: [],
       updatedAt: "2026-12-01T09:00:00.000Z",
     },
     {
-      id: "fall-2026-plan",
-      name: "Fall 2026 Schedule",
-      semester: "Fall 2026",
-      classes: fallClasses,
+      id: "spring-2027-draft",
+      name: "Spring 2027 · Draft",
+      semester: "Spring 2027",
+      classes: springClasses,
       events: [],
-      updatedAt: "2026-11-15T12:00:00.000Z",
+      updatedAt: "2026-11-28T12:00:00.000Z",
     },
   ];
 }
@@ -161,7 +208,7 @@ export function loadSchedules(): UserSchedule[] {
       return defaults;
     }
     const parsed = JSON.parse(raw) as UserSchedule[];
-    if (Array.isArray(parsed)) return parsed;
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
   } catch {
     // ignore storage errors
   }
@@ -178,24 +225,160 @@ export function saveSchedules(schedules: UserSchedule[]): void {
   }
 }
 
-export function loadSignedIn(): boolean {
-  if (typeof window === "undefined") return false;
+export function getActiveSchedule(schedules?: UserSchedule[]): UserSchedule | null {
+  const list = schedules ?? loadSchedules();
+  return list.find((s) => s.isActivePlan) ?? list[0] ?? null;
+}
+
+export function loadHistoryStack(): ScheduleHistorySnapshot[] {
+  if (typeof window === "undefined") return [];
   try {
-    return window.localStorage.getItem(AUTH_STORAGE_KEY) === "1";
+    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as ScheduleHistorySnapshot[];
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return false;
+    return [];
+  }
+}
+
+export function pushScheduleHistory(label: string, previousSchedules: UserSchedule[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    const stack = loadHistoryStack();
+    const snapshot: ScheduleHistorySnapshot = {
+      id: `hist-${Date.now()}`,
+      label,
+      timestamp: new Date().toISOString(),
+      schedules: JSON.parse(JSON.stringify(previousSchedules)) as UserSchedule[],
+    };
+    const next = [snapshot, ...stack].slice(0, 12);
+    window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event(SYNC_EVENT));
+  } catch {
+    // ignore
+  }
+}
+
+export function popScheduleHistory(): ScheduleHistorySnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const stack = loadHistoryStack();
+    if (stack.length === 0) return null;
+    const [latest, ...rest] = stack;
+    window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(rest));
+    saveSchedules(latest.schedules);
+    return latest;
+  } catch {
+    return null;
+  }
+}
+
+export function loadReleasedSeats(): Record<string, number> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(RELEASED_SEATS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, number>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function releaseOneSeat(courseId: string): Record<string, number> {
+  const current = loadReleasedSeats();
+  const next = { ...current, [courseId]: (current[courseId] ?? 0) + 1 };
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(RELEASED_SEATS_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event(SYNC_EVENT));
+    } catch {
+      // ignore
+    }
+  }
+  return next;
+}
+
+export function unreleaseOneSeat(courseId: string): Record<string, number> {
+  const current = loadReleasedSeats();
+  const next = { ...current };
+  const prev = next[courseId] ?? 0;
+  if (prev <= 1) {
+    delete next[courseId];
+  } else {
+    next[courseId] = prev - 1;
+  }
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(RELEASED_SEATS_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event(SYNC_EVENT));
+    } catch {
+      // ignore
+    }
+  }
+  return next;
+}
+
+export function loadPreviewTipSeen(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem(PREVIEW_TIP_SEEN_KEY) === "1";
+  } catch {
+    return true;
+  }
+}
+
+export function savePreviewTipSeen(seen: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (seen) {
+      window.localStorage.setItem(PREVIEW_TIP_SEEN_KEY, "1");
+    } else {
+      window.localStorage.removeItem(PREVIEW_TIP_SEEN_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function loadSignedIn(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const stored = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    // Default signed-in for zero-friction reviewer access unless explicitly signed out ("0")
+    if (stored === null) return true;
+    return stored === "1";
+  } catch {
+    return true;
   }
 }
 
 export function saveSignedIn(signedIn: boolean): void {
   if (typeof window === "undefined") return;
   try {
-    if (signedIn) {
-      window.localStorage.setItem(AUTH_STORAGE_KEY, "1");
-    } else {
-      window.localStorage.removeItem(AUTH_STORAGE_KEY);
-    }
+    window.localStorage.setItem(AUTH_STORAGE_KEY, signedIn ? "1" : "0");
     window.dispatchEvent(new Event(SYNC_EVENT));
+  } catch {
+    // ignore
+  }
+}
+
+export function resetAllDemoData(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const defaults = createDefaultSchedules();
+    window.localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(defaults));
+    window.localStorage.removeItem(HISTORY_STORAGE_KEY);
+    window.localStorage.removeItem(RELEASED_SEATS_KEY);
+    window.localStorage.removeItem(PREVIEW_TIP_SEEN_KEY);
+    window.localStorage.removeItem("pp-gradtrak-v1");
+    window.localStorage.removeItem("pp-bookmarks");
+    window.localStorage.removeItem("pp-alerts");
+    window.localStorage.setItem(AUTH_STORAGE_KEY, "1");
+    window.dispatchEvent(new Event(SYNC_EVENT));
+    window.dispatchEvent(new CustomEvent("pp-bookmarks-updated"));
+    window.dispatchEvent(new CustomEvent("pp-alerts-updated"));
   } catch {
     // ignore
   }
@@ -217,28 +400,34 @@ export function toggleCourseInPrimarySchedule(courseId: string): {
 } {
   const schedules = loadSchedules();
   const course = CATALOG_DATA.courses.find((c) => c.id === courseId);
-  const targetTerm = course ? `${course.semester} ${course.year}` : "Spring 2027";
+  const targetTerm = course ? `${course.semester} ${course.year}` : "Fall 2026";
 
   let target =
-    schedules.find((s) => s.semester === targetTerm) ?? schedules[0];
+    schedules.find((s) => s.isActivePlan && s.semester === targetTerm) ??
+    schedules.find((s) => s.semester === targetTerm) ??
+    schedules[0];
+
   if (!target) {
     target = {
       id: `sched-${Date.now()}`,
-      name: `${targetTerm} Schedule`,
+      name: `${targetTerm} · My Plan`,
       semester: targetTerm,
       classes: [],
       events: [],
+      isActivePlan: true,
       updatedAt: new Date().toISOString(),
     };
     schedules.unshift(target);
   }
+
+  pushScheduleHistory(`Updated ${target.name}`, schedules);
 
   const exists = target.classes.some((c) => c.courseId === courseId);
   if (exists) {
     target.classes = target.classes.filter((c) => c.courseId !== courseId);
   } else {
     const nextColor =
-      SCHEDULE_COLORS[target.classes.length % SCHEDULE_COLORS.length].id;
+      SCHEDULE_COLORS[(target.classes.length + 1) % SCHEDULE_COLORS.length].id;
     target.classes = [
       ...target.classes,
       { courseId, color: nextColor, selectedSectionId: null },
@@ -258,6 +447,9 @@ export interface CalendarRenderBlock {
   endMin: number;
   color: ScheduleColor;
   hidden: boolean;
+  locked?: boolean;
+  isPreview?: boolean;
+  isReplaced?: boolean;
   kind: "class" | "section" | "event";
   courseId?: string;
   eventId?: string;
@@ -289,20 +481,21 @@ export function buildCalendarBlocks(schedule: UserSchedule): CalendarRenderBlock
         if (!active) return;
         blocks.push({
           id: `${entry.courseId}-lec-${mIdx}-${dIdx}`,
-          title: `${course.subject} ${course.courseNumber}`,
+          title: `${course.subject} ${course.courseNumber} #${course.number}`,
           subtitle: m.location ? m.location : "Lecture",
           dayIndex: dIdx,
           startMin: sMin,
           endMin: eMin,
           color: entry.color,
           hidden: Boolean(entry.hidden),
+          locked: Boolean(entry.locked),
           kind: "class",
           courseId: entry.courseId,
         });
       });
     });
 
-    // Selected discussion / lab section
+    // Selected tutorial / lab section
     if (entry.selectedSectionId) {
       const sec = detail.sections.find((s) => s.sectionId === entry.selectedSectionId);
       if (sec) {
@@ -321,6 +514,7 @@ export function buildCalendarBlocks(schedule: UserSchedule): CalendarRenderBlock
               endMin: eMin,
               color: entry.color,
               hidden: Boolean(entry.hidden),
+              locked: Boolean(entry.locked),
               kind: "section",
               courseId: entry.courseId,
             });
@@ -370,12 +564,20 @@ export function formatClassesAndUnits(classCount: number, units: number): string
   return `${cLabel}, ${uLabel}`;
 }
 
+function addDaysYmd(ymd: string, delta: number): string {
+  const y = parseInt(ymd.slice(0, 4), 10);
+  const m = parseInt(ymd.slice(4, 6), 10) - 1;
+  const d = parseInt(ymd.slice(6, 8), 10);
+  const dt = new Date(Date.UTC(y, m, d + delta));
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  return `${dt.getUTCFullYear()}${pad2(dt.getUTCMonth() + 1)}${pad2(dt.getUTCDate())}`;
+}
+
 export function generateScheduleIcs(schedule: UserSchedule): string {
   const blocks = buildCalendarBlocks(schedule).filter((b) => !b.hidden);
   const byDay = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
-  const isFall = schedule.semester.startsWith("Fall");
-  const startDate = isFall ? "20260826" : "20270119";
-  const untilDate = isFall ? "20261211T235959Z" : "20270507T235959Z";
+  const sisWindow = getSisWindow(schedule.semester);
+  const startMonday = sisWindow.startMonday;
 
   const pad2 = (n: number) => String(n).padStart(2, "0");
   const fmtTime = (mins: number) => `${pad2(Math.floor(mins / 60))}${pad2(mins % 60)}00`;
@@ -383,25 +585,27 @@ export function generateScheduleIcs(schedule: UserSchedule): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Berkeleytime//Scheduler//EN",
+    "PRODID:-//PlanPlayground//CUHK-SZ Scheduler//EN",
     "CALSCALE:GREGORIAN",
-    "X-WR-CALNAME:" + schedule.name,
-    "X-WR-TIMEZONE:America/Los_Angeles",
+    `X-WR-CALNAME:PlanPlayground (${schedule.name})`,
+    "X-WR-TIMEZONE:Asia/Shanghai",
   ];
 
   blocks.forEach((blk, idx) => {
+    const startDate = addDaysYmd(startMonday, blk.dayIndex);
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${schedule.id}-${idx}@berkeleytime.com`,
+      `UID:${schedule.id}-${idx}@planplayground.cuhksz`,
       `SUMMARY:${blk.title}`,
       `LOCATION:${blk.subtitle}`,
-      `DTSTART;TZID=America/Los_Angeles:${startDate}T${fmtTime(blk.startMin)}`,
-      `DTEND;TZID=America/Los_Angeles:${startDate}T${fmtTime(blk.endMin)}`,
-      `RRULE:FREQ=WEEKLY;BYDAY=${byDay[blk.dayIndex]};UNTIL=${untilDate}`,
+      `DESCRIPTION:${blk.locked ? "Locked compulsory class." : "Planned in PlanPlayground (still requires SIS registration)."}`,
+      `DTSTART;TZID=Asia/Shanghai:${startDate}T${fmtTime(blk.startMin)}`,
+      `DTEND;TZID=Asia/Shanghai:${startDate}T${fmtTime(blk.endMin)}`,
+      `RRULE:FREQ=WEEKLY;COUNT=14;BYDAY=${byDay[blk.dayIndex]}`,
       "END:VEVENT"
     );
   });
 
   lines.push("END:VCALENDAR");
-  return lines.join("\r\n");
+  return lines.join("\r\n") + "\r\n";
 }
