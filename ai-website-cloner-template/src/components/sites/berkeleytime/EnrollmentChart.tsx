@@ -13,9 +13,9 @@ interface EnrollmentChartProps {
 }
 
 const PHASE_MARKERS = [
-  { day: 22, label: "Phase 1 - Continuing Students" },
-  { day: 45, label: "Phase 1 - New Freshman Students" },
-  { day: 50, label: "Phase 2 - Continuing Students" },
+  { day: 22, label: "Phase 1 · Pre-Registration" },
+  { day: 45, label: "Major & General Round" },
+  { day: 50, label: "Add/Drop Period" },
 ] as const;
 
 function formatEnrollmentDate(day: number, semesterLabel: string): string {

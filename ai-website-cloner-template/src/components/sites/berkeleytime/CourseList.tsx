@@ -1,7 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CatalogCourse } from "@/lib/berkeleytime/types";
+import {
+  getActiveSchedule,
+  loadSchedules,
+  subscribeScheduleSync,
+  type UserSchedule,
+} from "@/lib/berkeleytime/scheduler-store";
+import { detectScheduleConflicts } from "@/lib/berkeleytime/plan-logic";
 import {
   formatSectionBadge,
   formatUnits,
@@ -15,6 +22,7 @@ import {
   ArrowRightIcon,
   FilterIcon,
   InfoCircleIcon,
+  LockIcon,
   SearchIcon,
   SparksIcon,
   StarIcon,
@@ -55,6 +63,38 @@ export function CourseList({
   onClearFilters,
 }: CourseListProps) {
   const [scrolled, setScrolled] = useState(false);
+  const [activeSchedule, setActiveSchedule] = useState<UserSchedule | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const sync = () => setActiveSchedule(getActiveSchedule(loadSchedules()));
+    const timer = window.setTimeout(sync, 0);
+    const unsub = subscribeScheduleSync(sync);
+    return () => {
+      window.clearTimeout(timer);
+      unsub();
+    };
+  }, []);
+
+  // Global `/` shortcut focuses Catalog search (C22 / keyboard guide)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <section
@@ -73,6 +113,7 @@ export function CourseList({
             <SearchIcon size={16} />
           </span>
           <input
+            ref={searchInputRef}
             type="text"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -166,25 +207,49 @@ export function CourseList({
               const sectionBadge = formatSectionBadge(course.number);
               const detailPreview = getCourseDetail(course);
               const article = letter && ["A", "F"].includes(letter[0]) ? "an" : "a";
+              const lockedClash =
+                activeSchedule &&
+                `${course.semester} ${course.year}` === activeSchedule.semester
+                  ? detectScheduleConflicts(activeSchedule, course, null, true).find(
+                      (c) => c.isLocked
+                    ) ?? null
+                  : null;
 
               return (
                 <div
                   key={course.id}
                   role="button"
                   tabIndex={0}
+                  aria-current={isSelected ? "true" : undefined}
                   onClick={() => onSelectCourse(course)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       onSelectCourse(course);
+                    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                      e.preventDefault();
+                      const idx = courses.findIndex((c) => c.id === course.id);
+                      const nextIdx =
+                        e.key === "ArrowDown"
+                          ? Math.min(courses.length - 1, idx + 1)
+                          : Math.max(0, idx - 1);
+                      if (nextIdx !== idx && courses[nextIdx]) {
+                        onSelectCourse(courses[nextIdx]);
+                        const sibling =
+                          e.key === "ArrowDown"
+                            ? (e.currentTarget.nextElementSibling as HTMLElement | null)
+                            : (e.currentTarget.previousElementSibling as HTMLElement | null);
+                        sibling?.focus();
+                      }
                     }
                   }}
-                  className={`group w-full rounded-[8px] border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue-500)] cursor-pointer ${
+                  className={`group w-full rounded-[8px] border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue-500)] cursor-pointer transition-[background-color,border-color,box-shadow] duration-150 ease-out ${
                     isSelected
-                      ? "border-[var(--border-color)] bg-[var(--button-hover-color)]"
-                      : "border-[var(--border-color)] bg-[var(--foreground-color)] hover:bg-[var(--button-hover-color)]"
+                      ? "border-[var(--blue-500)]/45 bg-[color-mix(in_srgb,var(--blue-500)_6%,var(--foreground-color))] shadow-[0_1px_2px_rgb(0_0_0/4%)]"
+                      : "border-[var(--border-color)] bg-[var(--foreground-color)] hover:bg-[var(--button-hover-color)] hover:border-[var(--border-color)]"
                   }`}
                 >
+                  <div className="transition-transform duration-150 ease-out group-active:scale-[0.992]">
                   {/* Top Row: Subject + CourseNumber + Section Badge | Avg Grade */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -226,7 +291,7 @@ export function CourseList({
                   </div>
 
                   {/* Footer Metadata Row with authentic HoverCards */}
-                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] leading-none text-[var(--paragraph-color)]">
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] leading-none text-[var(--paragraph-color)] tabular-nums">
                     <HoverTooltip
                       title="Enrollment"
                       align="start"
@@ -284,6 +349,14 @@ export function CourseList({
                         <span>{course.ratingsCount}</span>
                       </span>
                     )}
+
+                    {lockedClash && (
+                      <span className="inline-flex items-center gap-1 rounded border border-[var(--red-500)]/45 bg-[var(--red-500)]/10 px-1.5 py-0.5 text-[12px] font-medium leading-tight text-[var(--red-500)]">
+                        <LockIcon size={11} />
+                        <span>Overlaps {lockedClash.conflictingCode}</span>
+                      </span>
+                    )}
+                  </div>
                   </div>
                 </div>
               );

@@ -20,10 +20,10 @@ interface EnrollmentMultiChartProps {
 }
 
 const PHASE_LINES = [
-  { day: 21, label: "Phase 1 - Continuing Students" },
-  { day: 103, label: "Phase 1 - New Freshman Students" },
-  { day: 107, label: "Phase 2 - Continuing Students" },
-  { day: 135, label: "Adjustment - All Students" },
+  { day: 21, label: "Phase 1 · Pre-Registration" },
+  { day: 103, label: "Major Priority Round" },
+  { day: 107, label: "General Round · All Students" },
+  { day: 135, label: "Add/Drop Period" },
 ] as const;
 
 interface CapacityMarkerItem {

@@ -38,7 +38,7 @@ export function GradesDataBoard({
   return (
     <aside className="flex-[0_1_320px] w-[clamp(260px,24vw,360px)] min-w-[260px] max-[1000px]:flex-none max-[1000px]:w-full max-[1000px]:min-w-0 max-[1000px]:pl-16 max-[640px]:pl-0">
       {/* Desktop Class Info Header (> 1000px) */}
-      <div className="flex flex-col gap-2 max-[1000px]:hidden">
+      <div className="flex flex-col gap-1.5 border-b border-[var(--border-color)] pb-4 max-[1000px]:hidden">
         <div className="flex items-center gap-2.5">
           <span
             className="h-3 w-3 shrink-0 rounded-[2px] transition-colors duration-150"
@@ -46,7 +46,7 @@ export function GradesDataBoard({
               backgroundColor: selectedSeries ? selectedSeries.color : "#aaaaaa",
             }}
           />
-          <h2 className="bt-course-heading m-0 text-[18px] font-medium leading-[1.3] text-[var(--heading-color)]">
+          <h2 className="bt-course-heading m-0 text-[18px] font-semibold leading-[1.3] text-[var(--heading-color)]">
             {selectedSeries ? (
               <Link
                 href={findCatalogCourseUrlByCode(selectedSeries.course.code)}
@@ -60,13 +60,15 @@ export function GradesDataBoard({
           </h2>
         </div>
 
-        <p className="m-0 text-[15px] leading-[1.45] text-[var(--paragraph-color)]">
-          {selectedSeries ? selectedSeries.course.title : "No Class Title Data"}
+        <p className="m-0 text-[14px] leading-[1.5] text-[var(--description-color)]">
+          {selectedSeries ? selectedSeries.course.title : "Select a CUHK-SZ course above to inspect averages"}
         </p>
 
-        <p className="m-0 text-[15px] leading-[1.45] text-[var(--paragraph-color)]">
-          {metadataLabel}
-        </p>
+        {selectedSeries && (
+          <p className="m-0 text-[13px] leading-[1.45] text-[var(--paragraph-color)]">
+            {metadataLabel}
+          </p>
+        )}
       </div>
 
       {/* Compact Title Row (<= 1000px) */}

@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { EnrollmentPageClient } from "@/components/sites/berkeleytime/EnrollmentPageClient";
 
 export const metadata: Metadata = {
-  title: "Enrollment | Berkeleytime",
+  title: "Enrollment | PlanPlayground",
   description:
-    "Track and compare historical UC Berkeley course enrollment curves, phase milestones, and seating capacity changes.",
+    "Track and compare historical CUHK-SZ course enrollment curves, SIS phase milestones, and seating capacity changes in PlanPlayground.",
 };
 
 export default function EnrollmentPage() {

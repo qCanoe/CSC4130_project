@@ -55,12 +55,14 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(
     initialCourseId
   );
+  const [courseDirection, setCourseDirection] = useState<"down" | "up" | "none">("none");
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("full");
   const [compactDrawerOpen, setCompactDrawerOpen] = useState<boolean>(
     initialCourseId === null
   );
   const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const [hasToggledFilters, setHasToggledFilters] = useState(false);
 
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(() => new Set());
   const [notifyIds, setNotifyIds] = useState<Set<string>>(() => new Set());
@@ -176,6 +178,18 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
 
   const handleSelectCourse = useCallback(
     (course: CatalogCourse) => {
+      if (selectedCourseId && selectedCourseId !== course.id) {
+        const prevIdx = filteredCourses.findIndex((c) => c.id === selectedCourseId);
+        const nextIdx = filteredCourses.findIndex((c) => c.id === course.id);
+        if (prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx) {
+          setCourseDirection(nextIdx > prevIdx ? "down" : "up");
+        } else {
+          setCourseDirection("none");
+        }
+      } else if (!selectedCourseId) {
+        setCourseDirection("none");
+      }
+
       setSelectedCourseId(course.id);
       if (activeTab === "ratings") {
         setActiveTab("overview");
@@ -189,7 +203,7 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
         window.history.pushState({ courseId: course.id }, "", nextUrl);
       }
     },
-    [activeTab, layoutMode]
+    [activeTab, filteredCourses, layoutMode, selectedCourseId]
   );
 
   // Handle browser back/forward navigation
@@ -246,9 +260,9 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
 
         {/* Semi-compact Mode (992px - 1399px): 384px Left Panel switching between CourseList & Filters */}
         {layoutMode === "semi-compact" && (
-          <div className="flex h-full w-[384px] shrink-0 flex-col border-r border-[var(--border-color)]">
+          <div className="flex h-full w-[384px] shrink-0 flex-col border-r border-[var(--border-color)] overflow-hidden">
             {filtersExpanded ? (
-              <div className="bt-anim-fade h-full w-full overflow-hidden">
+              <div key="filters" className="pp-anim-panel-left h-full w-full overflow-hidden">
                 <FilterSidebar
                   filters={filters}
                   departments={CATALOG_DATA.departments}
@@ -258,29 +272,40 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
                   onChange={handleFilterChange}
                   onClear={handleClearFilters}
                   compactMode
-                  onSaveCompactFilters={() => setFiltersExpanded(false)}
+                  onSaveCompactFilters={() => {
+                    setHasToggledFilters(true);
+                    setFiltersExpanded(false);
+                  }}
                 />
               </div>
             ) : (
-              <CourseList
-                courses={filteredCourses}
-                semester={filters.semester}
-                search={filters.search}
-                aiSearch={filters.aiSearch}
-                selectedCourseId={selectedCourseId}
-                hasActiveFilters={hasActiveFilters}
-                showFilterButton
-                onSearchChange={(val) => handleFilterChange({ search: val })}
-                onToggleAiSearch={() =>
-                  handleFilterChange({ aiSearch: !filters.aiSearch })
-                }
-                onRunAiSearch={() =>
-                  showToast(`Showing ${filteredCourses.length} classes`)
-                }
-                onSelectCourse={handleSelectCourse}
-                onOpenFilters={() => setFiltersExpanded(true)}
-                onClearFilters={handleClearFilters}
-              />
+              <div
+                key="list"
+                className={`${hasToggledFilters ? "pp-anim-panel-right " : ""}h-full w-full overflow-hidden`}
+              >
+                <CourseList
+                  courses={filteredCourses}
+                  semester={filters.semester}
+                  search={filters.search}
+                  aiSearch={filters.aiSearch}
+                  selectedCourseId={selectedCourseId}
+                  hasActiveFilters={hasActiveFilters}
+                  showFilterButton
+                  onSearchChange={(val) => handleFilterChange({ search: val })}
+                  onToggleAiSearch={() =>
+                    handleFilterChange({ aiSearch: !filters.aiSearch })
+                  }
+                  onRunAiSearch={() =>
+                    showToast(`Showing ${filteredCourses.length} classes`)
+                  }
+                  onSelectCourse={handleSelectCourse}
+                  onOpenFilters={() => {
+                    setHasToggledFilters(true);
+                    setFiltersExpanded(true);
+                  }}
+                  onClearFilters={handleClearFilters}
+                />
+              </div>
             )}
           </div>
         )}
@@ -376,6 +401,7 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
           course={selectedCourse}
           detail={selectedDetail}
           activeTab={activeTab}
+          transitionDirection={courseDirection}
           bookmarked={selectedCourse ? bookmarkedIds.has(selectedCourse.id) : false}
           notifying={selectedCourse ? notifyIds.has(selectedCourse.id) : false}
           inSchedule={selectedCourse ? scheduleIds.has(selectedCourse.id) : false}
@@ -430,15 +456,15 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
             if (!selectedCourse) return;
             const url = `${window.location.origin}${buildCourseUrl(selectedCourse)}`;
             navigator.clipboard?.writeText(url).catch(() => {});
-            showToast("Opened Berkeley Catalog & copied local link");
+            showToast("Opened Simulated SIS & copied local course link");
           }}
           onRequireSignIn={(reason) =>
-            setModalInfo({ title: "Sign in required", body: reason })
+            setModalInfo({ title: "CUHK-SZ Student Demo", body: reason })
           }
           onSuggestEdit={() =>
             setModalInfo({
-              title: "Suggest an edit",
-              body: "User-submitted attendance and lecture recording requirements are collected from UC Berkeley students on Berkeleytime.",
+              title: "Course attendance & recording feedback",
+              body: "Attendance and lecture recording indicators in PlanPlayground are simulated from CUHK-SZ student course feedback.",
             })
           }
         />
@@ -477,14 +503,13 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
               {modalInfo.body}
             </p>
             <div className="flex justify-end gap-2">
-              <a
-                href="https://berkeleytime.com/catalog"
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/schedules/fall-2026-main"
+                onClick={() => setModalInfo(null)}
                 className="inline-flex h-8 items-center rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--paragraph-color)] no-underline hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)]"
               >
-                Open Berkeleytime.com
-              </a>
+                Open Scheduler
+              </Link>
               <button
                 type="button"
                 onClick={() => setModalInfo(null)}

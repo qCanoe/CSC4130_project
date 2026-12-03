@@ -396,12 +396,16 @@ export function EnrollmentPageClient() {
       {/* Right Content Area (independently scrollable) */}
       <main className="bt-thin-scrollbar flex min-w-0 flex-1 flex-col overflow-y-auto">
         <div className="flex w-full max-w-[1920px] flex-1 flex-col gap-4 px-5 pt-4 pb-5 max-[640px]:px-3">
-          {/* Top Course Cards Grid or Empty Dashed Placeholder */}
+          {/* Top Course Cards Grid or Compact Quiet Empty Strip */}
           {seriesList.length === 0 ? (
-            <div
-              aria-hidden="true"
-              className="h-[120px] w-full shrink-0 rounded-[8px] border border-dashed border-[var(--border-color)]"
-            />
+            <div className="flex items-center justify-between gap-3 rounded-[8px] border border-dashed border-[var(--border-color)] bg-[var(--backdrop-color)]/35 px-4 py-3 text-[13px] text-[var(--paragraph-color)]">
+              <span>
+                Compare up to 4 CUHK-SZ courses across SIS registration rounds (Phase 1, General Round, Add-Drop).
+              </span>
+              <span className="shrink-0 text-[12px] font-medium tabular-nums text-[var(--label-color)]">
+                0 / {MAX_COMPARE_SERIES} selected
+              </span>
+            </div>
           ) : (
             <div className="grid shrink-0 gap-3 grid-cols-[repeat(auto-fit,minmax(350px,1fr))] max-[420px]:grid-cols-1">
               {seriesList.map((item) => {

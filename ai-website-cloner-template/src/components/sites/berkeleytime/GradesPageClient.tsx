@@ -353,11 +353,9 @@ export function GradesPageClient() {
         </button>
       </div>
 
-      {/* Course Cards Row (height 85px spacer when empty, 105px cards when populated) */}
-      <div className="mt-4">
-        {seriesList.length === 0 ? (
-          <div className="h-[85px]" aria-hidden="true" />
-        ) : (
+      {/* Course Cards Row (compact when empty, 105px cards when populated) */}
+      {seriesList.length > 0 && (
+        <div className="mt-4">
           <div className="flex flex-wrap gap-3">
             {seriesList.map((item) => {
               const isSelected = selectedCardId === item.id;
@@ -454,12 +452,12 @@ export function GradesPageClient() {
               );
             })}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* 2-Column Content Area (Chart + DataBoard) & Bottom Attribution */}
-      <div className="flex flex-col gap-12 pt-12 max-[1000px]:gap-4 max-[1000px]:pt-4">
-        <div className="flex items-start gap-12 max-[1000px]:flex-col max-[1000px]:gap-4">
+      <div className="flex flex-col gap-6 pt-8 max-[1000px]:gap-4 max-[1000px]:pt-4">
+        <div className="flex items-start gap-10 max-[1000px]:flex-col max-[1000px]:gap-4">
           <GradesDistributionChart
             series={seriesList}
             selectedId={selectedCardId}
@@ -473,22 +471,14 @@ export function GradesPageClient() {
           />
         </div>
 
-        {/* Bottom Attribution Block (no global footer on /grades) */}
-        <div className="flex w-full flex-col gap-1 pl-16 pb-6 max-[640px]:pl-0">
-          <div className="text-[14px] font-medium text-[var(--heading-color)]">
+        {/* Bottom Attribution Block (anchored cleanly beneath chart axis) */}
+        <div className="flex w-full flex-col gap-1 pl-12 pb-6 max-[640px]:pl-0">
+          <div className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--heading-color)]">
             % of Students vs Grade Received
           </div>
-          <p className="m-0 text-[13px] text-[var(--paragraph-color)]">
-            We source our course grade data from Berkeley&apos;s official{" "}
-            <a
-              href="https://calanswers.berkeley.edu/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[var(--blue-500)] no-underline hover:underline"
-            >
-              CalAnswers
-            </a>{" "}
-            database.
+          <p className="m-0 max-w-[68ch] text-[13px] leading-[1.55] text-[var(--paragraph-color)]">
+            Historical CUHK-SZ course grade distributions shown here are simulated for the
+            PlanPlayground CSC4130 prototype.
           </p>
         </div>
       </div>
