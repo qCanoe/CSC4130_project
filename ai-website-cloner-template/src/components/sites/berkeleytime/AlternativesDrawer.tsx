@@ -12,7 +12,7 @@ import {
   formatLocationName,
   formatMeetingTime,
   formatSectionBadge,
-} from "@/lib/berkeleytime/utils";
+} from "@/lib/berkeleytime/format-utils";
 import {
   ArrowLeftIcon,
   CheckIcon,

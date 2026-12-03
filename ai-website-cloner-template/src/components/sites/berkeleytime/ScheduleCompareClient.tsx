@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ThemePreference } from "@/lib/berkeleytime/types";
 import {
   createDefaultSchedules,
   formatClassesAndUnits,
@@ -36,20 +35,6 @@ export function ScheduleCompareClient({ scheduleId }: ScheduleCompareClientProps
   const [reviewOpen, setReviewOpen] = useState(false);
   const reviewDialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(reviewDialogRef, { trapFocus: true, active: reviewOpen });
-
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem("bt-theme") as ThemePreference | null;
-      if (stored === "dark" || stored === "light") {
-        document.body.setAttribute("data-theme", stored);
-      } else if (stored === "system") {
-        const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.body.setAttribute("data-theme", dark ? "dark" : "light");
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
 
   useEffect(() => {
     const sync = () => setSchedules(loadSchedules());

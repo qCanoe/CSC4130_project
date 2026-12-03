@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import type { CatalogCourse } from "@/lib/berkeleytime/types";
 import {
   buildCalendarBlocks,
@@ -14,11 +14,10 @@ import {
   formatMinutes24,
 } from "@/lib/berkeleytime/plan-logic";
 import {
-  CATALOG_DATA,
   formatLocationName,
   formatSectionBadge,
-  getCourseDetail,
-} from "@/lib/berkeleytime/utils";
+} from "@/lib/berkeleytime/format-utils";
+import { getCatalogCourseById } from "@/lib/berkeleytime/catalog-store";
 import { EyeIcon, LockIcon } from "./icons";
 
 interface WeeklyScheduleGridProps {
@@ -117,7 +116,7 @@ function layoutDayBlocks(dayBlocks: CalendarRenderBlock[]): PositionedBlock[] {
   }));
 }
 
-export function WeeklyScheduleGrid({
+export const WeeklyScheduleGrid = memo(function WeeklyScheduleGrid({
   schedule,
   previewCourse = null,
   onSelectCourseId,
@@ -129,7 +128,7 @@ export function WeeklyScheduleGrid({
       // Mark existing sibling blocks as Replaced when previewing a different section of the same course
       const annotated: CalendarRenderBlock[] = baseBlocks.map((b) => {
         if (!previewCourse || !b.courseId) return b;
-        const c = CATALOG_DATA.courses.find((x) => x.id === b.courseId);
+        const c = getCatalogCourseById(b.courseId);
         if (
           c &&
           c.id !== previewCourse.id &&
@@ -147,8 +146,7 @@ export function WeeklyScheduleGrid({
       );
 
       if (previewCourse && !alreadyInSchedule) {
-        const detail = getCourseDetail(previewCourse);
-        detail.primaryMeetings.forEach((m, mIdx) => {
+        previewCourse.meetings.forEach((m, mIdx) => {
           const sMin = parseTimeToMinutes(m.startTime);
           const eMin = parseTimeToMinutes(m.endTime);
           if (sMin === null || eMin === null || eMin <= sMin) return;
@@ -356,7 +354,7 @@ export function WeeklyScheduleGrid({
               {columnsWithBlocks.map((col) => (
                 <div
                   key={col.label}
-                  className="relative border-r border-[var(--border-color)] last:border-r-0"
+                  className="pp-grid-col relative border-r border-[var(--border-color)] last:border-r-0"
                 >
                   {HOURS.map((h, i) => (
                     <div
@@ -474,4 +472,4 @@ export function WeeklyScheduleGrid({
       </div>
     </div>
   );
-}
+});

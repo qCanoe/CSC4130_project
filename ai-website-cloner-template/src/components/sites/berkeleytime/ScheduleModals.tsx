@@ -6,7 +6,7 @@ import {
   type CustomScheduleEvent,
   type ScheduleColor,
 } from "@/lib/berkeleytime/scheduler-store";
-import { TIME_OPTIONS } from "@/lib/berkeleytime/utils";
+import { TIME_OPTIONS } from "@/lib/berkeleytime/format-utils";
 import {
   ArrowRightIcon,
   CheckIcon,

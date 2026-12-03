@@ -14,11 +14,13 @@ import {
   getSisWindow,
 } from "@/lib/berkeleytime/plan-logic";
 import {
-  CATALOG_DATA,
   formatMeetingTime,
   formatSectionBadge,
+} from "@/lib/berkeleytime/format-utils";
+import {
+  getCatalogCourseById,
   getCourseDetail,
-} from "@/lib/berkeleytime/utils";
+} from "@/lib/berkeleytime/catalog-store";
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -68,7 +70,7 @@ export function SisHandoffModal({ schedule, onClose, onNotify }: SisHandoffModal
   const items = schedule.classes
     .filter((entry) => !entry.hidden)
     .map((entry) => {
-      const course = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+      const course = getCatalogCourseById(entry.courseId);
       if (!course) return null;
       const detail = getCourseDetail(course);
       const seats = getSeatSummary(course, detail, releasedSeats);

@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type {
   CatalogCourse,
   CatalogFilterState,
   DetailTab,
-  ThemePreference,
 } from "@/lib/berkeleytime/types";
 import {
   createDefaultSchedules,
@@ -40,19 +40,27 @@ import {
 } from "@/lib/berkeleytime/plan-logic";
 import {
   buildCourseUrl,
-  CATALOG_DATA,
   DEFAULT_FILTERS,
   filterAndSortCourses,
   formatLocationName,
   formatMeetingTime,
   formatSectionBadge,
   formatUnits,
-  getCourseDetail,
   getEnrollmentColorClass,
   getEnrollmentPercent,
   getGradeColorClass,
   getLetterGrade,
-} from "@/lib/berkeleytime/utils";
+} from "@/lib/berkeleytime/format-utils";
+import {
+  CATALOG_INDEX as CATALOG_DATA,
+  getCatalogCourseById,
+  getCourseDetail,
+  getCoursesForTerm,
+  hasSiblingSectionsFast,
+  isCourseDetailsLoaded,
+  preloadCourseDetails,
+  subscribeCourseDetailsLoaded,
+} from "@/lib/berkeleytime/catalog-store";
 import {
   loadAlertIds,
   loadBookmarkIds,
@@ -62,19 +70,48 @@ import {
   toggleBookmarkId,
 } from "@/lib/berkeleytime/user-store";
 import { WeeklyScheduleGrid } from "./WeeklyScheduleGrid";
-import { MonthlyCalendarGrid } from "./MonthlyCalendarGrid";
-import { FilterSidebar } from "./FilterSidebar";
-import { CourseDetail } from "./CourseDetail";
-import { AlternativesDrawer } from "./AlternativesDrawer";
-import { SisHandoffModal } from "./SisHandoffModal";
-import { TermSetupModal } from "./TermSetupModal";
 import { useDialogFocus } from "./useDialogFocus";
-import {
-  AddCustomEventModal,
-  CloneScheduleModal,
-  GenerateModal,
-  ShareScheduleModal,
-} from "./ScheduleModals";
+
+const MonthlyCalendarGrid = dynamic(
+  () => import("./MonthlyCalendarGrid").then((m) => m.MonthlyCalendarGrid),
+  { ssr: false }
+);
+const FilterSidebar = dynamic(
+  () => import("./FilterSidebar").then((m) => m.FilterSidebar),
+  { ssr: false }
+);
+const CourseDetail = dynamic(
+  () => import("./CourseDetail").then((m) => m.CourseDetail),
+  { ssr: false }
+);
+const AlternativesDrawer = dynamic(
+  () => import("./AlternativesDrawer").then((m) => m.AlternativesDrawer),
+  { ssr: false }
+);
+const SisHandoffModal = dynamic(
+  () => import("./SisHandoffModal").then((m) => m.SisHandoffModal),
+  { ssr: false }
+);
+const TermSetupModal = dynamic(
+  () => import("./TermSetupModal").then((m) => m.TermSetupModal),
+  { ssr: false }
+);
+const AddCustomEventModal = dynamic(
+  () => import("./ScheduleModals").then((m) => m.AddCustomEventModal),
+  { ssr: false }
+);
+const CloneScheduleModal = dynamic(
+  () => import("./ScheduleModals").then((m) => m.CloneScheduleModal),
+  { ssr: false }
+);
+const GenerateModal = dynamic(
+  () => import("./ScheduleModals").then((m) => m.GenerateModal),
+  { ssr: false }
+);
+const ShareScheduleModal = dynamic(
+  () => import("./ScheduleModals").then((m) => m.ShareScheduleModal),
+  { ssr: false }
+);
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -190,20 +227,19 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
     setToast({ msg, undoable, onUndoAction });
   };
 
-  // Keep persisted theme applied to body
+  const [detailsReady, setDetailsReady] = useState<boolean>(() => isCourseDetailsLoaded());
+
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem("bt-theme") as ThemePreference | null;
-      if (stored === "dark" || stored === "light") {
-        document.body.setAttribute("data-theme", stored);
-      } else if (stored === "system") {
-        const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.body.setAttribute("data-theme", dark ? "dark" : "light");
-      }
-    } catch {
-      // ignore
+    if (detailsReady) return;
+    return subscribeCourseDetailsLoaded(() => setDetailsReady(true));
+  }, [detailsReady]);
+
+  // Preload full course details when inspecting a course drawer or alternatives
+  useEffect(() => {
+    if ((detailCourseId || alternativesTarget) && !isCourseDetailsLoaded()) {
+      void preloadCourseDetails();
     }
-  }, []);
+  }, [detailCourseId, alternativesTarget]);
 
   useEffect(() => {
     const sync = () => {
@@ -307,27 +343,29 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
     [addFilters, schedule?.semester]
   );
 
-  const addCatalogCourses = useMemo(
-    () => filterAndSortCourses(CATALOG_DATA.courses, effectiveAddFilters),
-    [effectiveAddFilters]
-  );
+  const addCatalogCourses = useMemo(() => {
+    if (!addClassOpen) return [];
+    return filterAndSortCourses(
+      CATALOG_DATA.courses,
+      effectiveAddFilters,
+      getCoursesForTerm(effectiveAddFilters.semester)
+    );
+  }, [addClassOpen, effectiveAddFilters]);
 
   const detailCourse: CatalogCourse | null = useMemo(
-    () =>
-      detailCourseId
-        ? CATALOG_DATA.courses.find((c) => c.id === detailCourseId) ?? null
-        : null,
+    () => (detailCourseId ? getCatalogCourseById(detailCourseId) ?? null : null),
     [detailCourseId]
   );
   const detailData = useMemo(
     () => (detailCourse ? getCourseDetail(detailCourse) : null),
-    [detailCourse]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [detailCourse, detailsReady]
   );
 
   const pinnedPreviewCourse = useMemo(
     () =>
       pinnedPreviewCourseId
-        ? CATALOG_DATA.courses.find((c) => c.id === pinnedPreviewCourseId) ?? null
+        ? getCatalogCourseById(pinnedPreviewCourseId) ?? null
         : null,
     [pinnedPreviewCourseId]
   );
@@ -350,14 +388,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
     [pinnedPreviewCourse, releasedSeats]
   );
 
-  const hasSiblingSections = (course: CatalogCourse) =>
-    CATALOG_DATA.courses.filter(
-      (c) =>
-        c.year === course.year &&
-        c.semester === course.semester &&
-        c.subject === course.subject &&
-        c.courseNumber === course.courseNumber
-    ).length > 1;
+  const hasSiblingSections = hasSiblingSectionsFast;
 
   const handleAcceptCourseIntoPlan = (course: CatalogCourse) => {
     if (!schedule) return;
@@ -379,7 +410,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
     updateCurrentSchedule((cur) => {
       // Replace any existing section of the exact same course (subject + courseNumber)
       const filtered = cur.classes.filter((entry) => {
-        const existing = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+        const existing = getCatalogCourseById(entry.courseId);
         return !(
           existing &&
           existing.subject === course.subject &&
@@ -387,7 +418,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
         );
       });
       const existingSame = cur.classes.find((entry) => {
-        const existing = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+        const existing = getCatalogCourseById(entry.courseId);
         return Boolean(
           existing &&
             existing.subject === course.subject &&
@@ -415,7 +446,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
   const handleSaveCourseAsNewOption = (course: CatalogCourse) => {
     if (!schedule) return;
     const filtered = schedule.classes.filter((entry) => {
-      const existing = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+      const existing = getCatalogCourseById(entry.courseId);
       return !(
         existing &&
         existing.subject === course.subject &&
@@ -465,7 +496,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
         showToast("Unlock this compulsory class first before removing it.");
         return;
       }
-      const course = CATALOG_DATA.courses.find((c) => c.id === courseId);
+      const course = getCatalogCourseById(courseId);
       updateCurrentSchedule(
         (cur) => ({
           ...cur,
@@ -477,7 +508,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
       return;
     }
 
-    const course = CATALOG_DATA.courses.find((c) => c.id === courseId);
+    const course = getCatalogCourseById(courseId);
     if (!course) return;
     handleRequestUseSection(course);
   };
@@ -494,7 +525,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
   const handleSimulateSeatRelease = (courseId: string) => {
     const next = releaseOneSeat(courseId);
     setReleasedSeats(next);
-    const c = CATALOG_DATA.courses.find((x) => x.id === courseId);
+    const c = getCatalogCourseById(courseId);
     const label = c ? `${c.subject} ${c.courseNumber} ${formatSectionBadge(c.number)}` : "section";
     showToast(
       `Simulated 1 dropped seat for ${label} (demo)`,
@@ -813,9 +844,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                 {schedule && schedule.classes.length > 0 && (
                   <div className="mt-1 flex flex-col gap-2.5">
                     {schedule.classes.map((entry) => {
-                      const course = CATALOG_DATA.courses.find(
-                        (c) => c.id === entry.courseId
-                      );
+                      const course = getCatalogCourseById(entry.courseId);
                       if (!course) return null;
                       const detail = getCourseDetail(course);
                       const colorHex = getScheduleColorHex(entry.color);
@@ -1123,7 +1152,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                             setAddFilters((p) => ({ ...p, search: e.target.value }))
                           }
                           placeholder={`Search ${schedule?.semester ?? "Fall 2026"} classes (e.g. CSC 3150)...`}
-                          className="h-full w-full min-w-0 border-none bg-transparent text-[14px] text-[var(--heading-color)] outline-none placeholder:text-[var(--paragraph-color)]"
+                          className="h-full w-full min-w-0 border-none bg-transparent text-[14px] text-[var(--heading-color)] outline-none focus-visible:outline-none placeholder:text-[var(--paragraph-color)]"
                         />
                         <button
                           type="button"

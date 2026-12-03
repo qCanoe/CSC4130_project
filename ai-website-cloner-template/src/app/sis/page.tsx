@@ -13,12 +13,14 @@ import {
 } from "@/lib/berkeleytime/scheduler-store";
 import { getSeatSummary, getSisWindow } from "@/lib/berkeleytime/plan-logic";
 import {
-  CATALOG_DATA,
   formatLocationName,
   formatMeetingTime,
   formatSectionBadge,
+} from "@/lib/berkeleytime/format-utils";
+import {
+  getCatalogCourseById,
   getCourseDetail,
-} from "@/lib/berkeleytime/utils";
+} from "@/lib/berkeleytime/catalog-store";
 import {
   ArrowLeftIcon,
   CheckIcon,
@@ -57,7 +59,7 @@ function SimulatedSisInner() {
     return schedule.classes
       .filter((e) => !e.hidden)
       .map((entry) => {
-        const course = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+        const course = getCatalogCourseById(entry.courseId);
         if (!course) return null;
         const detail = getCourseDetail(course);
         const seats = getSeatSummary(course, detail, releasedSeats);

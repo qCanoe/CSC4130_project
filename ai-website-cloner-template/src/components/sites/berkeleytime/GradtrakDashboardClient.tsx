@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import type { CatalogCourse } from "@/lib/berkeleytime/types";
 import {
@@ -24,12 +25,24 @@ import {
 } from "@/lib/berkeleytime/gradtrak-store";
 import { GradtrakSidebar } from "./GradtrakSidebar";
 import { GradtrakSemesterBlock } from "./GradtrakSemesterBlock";
-import {
-  BookmarksDrawer,
-  CreateCustomClassDrawer,
-  EditOverviewModal,
-  LabelsModal,
-} from "./GradtrakDrawersAndModals";
+
+const BookmarksDrawer = dynamic(
+  () => import("./GradtrakDrawersAndModals").then((m) => m.BookmarksDrawer),
+  { ssr: false }
+);
+const CreateCustomClassDrawer = dynamic(
+  () =>
+    import("./GradtrakDrawersAndModals").then((m) => m.CreateCustomClassDrawer),
+  { ssr: false }
+);
+const EditOverviewModal = dynamic(
+  () => import("./GradtrakDrawersAndModals").then((m) => m.EditOverviewModal),
+  { ssr: false }
+);
+const LabelsModal = dynamic(
+  () => import("./GradtrakDrawersAndModals").then((m) => m.LabelsModal),
+  { ssr: false }
+);
 import {
   ArrowDownIcon,
   ArrowLeftIcon,

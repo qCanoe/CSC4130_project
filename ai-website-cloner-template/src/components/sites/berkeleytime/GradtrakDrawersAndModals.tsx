@@ -14,7 +14,7 @@ import {
   type GradtrakLabel,
 } from "@/lib/berkeleytime/gradtrak-store";
 import type { CatalogCourse } from "@/lib/berkeleytime/types";
-import { buildCourseUrl } from "@/lib/berkeleytime/utils";
+import { buildCourseUrl } from "@/lib/berkeleytime/format-utils";
 import {
   findCatalogCourseUrlByCode,
 } from "@/lib/berkeleytime/user-store";
