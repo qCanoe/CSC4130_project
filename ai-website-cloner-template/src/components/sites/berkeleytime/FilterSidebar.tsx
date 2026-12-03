@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type {
   CatalogFilterState,
   DepartmentOption,
   SortByOption,
 } from "@/lib/berkeleytime/types";
-import { TIME_OPTIONS } from "@/lib/berkeleytime/utils";
+import { TIME_OPTIONS } from "@/lib/berkeleytime/format-utils";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -54,7 +54,7 @@ type OpenDropdown =
   | "startTime"
   | "endTime";
 
-export function FilterSidebar({
+export const FilterSidebar = memo(function FilterSidebar({
   filters,
   departments,
   semesters,
@@ -750,4 +750,4 @@ export function FilterSidebar({
       </div>
     </aside>
   );
-}
+});

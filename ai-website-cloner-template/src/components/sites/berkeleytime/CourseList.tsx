@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CatalogCourse } from "@/lib/berkeleytime/types";
 import {
   getActiveSchedule,
@@ -8,16 +8,19 @@ import {
   subscribeScheduleSync,
   type UserSchedule,
 } from "@/lib/berkeleytime/scheduler-store";
-import { detectScheduleConflicts } from "@/lib/berkeleytime/plan-logic";
+import {
+  findLockedConflictCodeFast,
+  getScheduleLockedIntervals,
+} from "@/lib/berkeleytime/plan-logic";
 import {
   formatSectionBadge,
   formatUnits,
-  getCourseDetail,
   getEnrollmentColorClass,
   getEnrollmentPercent,
   getGradeColorClass,
   getLetterGrade,
-} from "@/lib/berkeleytime/utils";
+} from "@/lib/berkeleytime/format-utils";
+import { preloadCourseDetails } from "@/lib/berkeleytime/catalog-store";
 import {
   ArrowRightIcon,
   FilterIcon,
@@ -28,6 +31,174 @@ import {
   StarIcon,
 } from "./icons";
 import { HoverTooltip } from "./HoverTooltip";
+
+const INITIAL_BATCH_SIZE = 28;
+const BATCH_INCREMENT = 32;
+
+interface CourseListCardProps {
+  course: CatalogCourse;
+  index: number;
+  isSelected: boolean;
+  lockedConflictCode: string | null;
+  onSelect: (course: CatalogCourse) => void;
+  onArrowNav: (index: number, direction: 1 | -1, el: HTMLElement) => void;
+}
+
+const CourseListCard = memo(function CourseListCard({
+  course,
+  index,
+  isSelected,
+  lockedConflictCode,
+  onSelect,
+  onArrowNav,
+}: CourseListCardProps) {
+  const letter = getLetterGrade(course.allTimeAverageGrade);
+  const pct = getEnrollmentPercent(course.enrolledCount, course.maxEnroll);
+  const sectionBadge = formatSectionBadge(course.number);
+  const waitlistedCount = course.waitlistedCount ?? 0;
+  const maxWaitlist = course.maxWaitlist ?? 0;
+  const article = letter && (letter[0] === "A" || letter[0] === "F") ? "an" : "a";
+
+  // Only defer rendering via content-visibility: auto on cards strictly below the initial fold
+  const deferredClass = index >= 10 ? "pp-deferred-card " : "";
+
+  const handleIntent = () => {
+    void preloadCourseDetails();
+  };
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-current={isSelected ? "true" : undefined}
+      onMouseEnter={handleIntent}
+      onFocus={handleIntent}
+      onClick={() => onSelect(course)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(course);
+        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          onArrowNav(index, e.key === "ArrowDown" ? 1 : -1, e.currentTarget);
+        }
+      }}
+      className={`${deferredClass}group w-full rounded-[8px] border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue-500)] cursor-pointer transition-[background-color,border-color,box-shadow] duration-150 ease-out ${
+        isSelected
+          ? "border-[var(--blue-500)]/45 bg-[color-mix(in_srgb,var(--blue-500)_6%,var(--foreground-color))] shadow-[0_1px_2px_rgb(0_0_0/4%)]"
+          : "border-[var(--border-color)] bg-[var(--foreground-color)] hover:bg-[var(--button-hover-color)] hover:border-[var(--border-color)]"
+      }`}
+    >
+      <div className="transition-transform duration-150 ease-out group-active:scale-[0.992]">
+        {/* Top Row: Subject + CourseNumber + Section Badge | Avg Grade */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="bt-course-heading mb-1 flex items-baseline gap-1.5 text-[16px] leading-none">
+              <span className="font-[660] text-[var(--heading-color)]">
+                {course.subject} {course.courseNumber}
+              </span>
+              <span className="text-[14px] font-medium text-[var(--paragraph-color)]">
+                {sectionBadge}
+              </span>
+            </div>
+            <p className="m-0 truncate text-[14px] leading-[1.5] text-[var(--description-color)]">
+              {course.title}
+            </p>
+          </div>
+
+          {letter && course.allTimeAverageGrade !== null && (
+            <HoverTooltip
+              title="Average Grade"
+              align="end"
+              openDelay={260}
+              content={() => (
+                <>
+                  Students have received {article}{" "}
+                  <span className={`font-medium ${getGradeColorClass(letter)}`}>
+                    {letter} ({course.allTimeAverageGrade!.toFixed(3)})
+                  </span>{" "}
+                  in this course on average across all semesters this course has been offered.
+                </>
+              )}
+            >
+              <span
+                className={`shrink-0 text-[14px] font-semibold leading-none ${getGradeColorClass(letter)}`}
+              >
+                {letter}
+              </span>
+            </HoverTooltip>
+          )}
+        </div>
+
+        {/* Footer Metadata Row with lazy-built HoverCards */}
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] leading-none text-[var(--paragraph-color)] tabular-nums">
+          <HoverTooltip
+            title="Enrollment"
+            align="start"
+            openDelay={260}
+            content={() => (
+              <div className="flex flex-col gap-1">
+                <div>
+                  <span className={`font-medium ${getEnrollmentColorClass(pct)}`}>
+                    {course.enrolledCount}/{course.maxEnroll}
+                  </span>{" "}
+                  students are enrolled in this class for this semester.
+                </div>
+                {waitlistedCount > 0 && (
+                  <div>
+                    {waitlistedCount}/{maxWaitlist || waitlistedCount} students are on the waitlist.
+                  </div>
+                )}
+                <div className="italic text-[var(--paragraph-color)]">
+                  Updated 8 minutes ago.
+                </div>
+              </div>
+            )}
+          >
+            <span className={`font-medium ${getEnrollmentColorClass(pct)}`}>
+              {pct}% enrolled
+            </span>
+          </HoverTooltip>
+
+          <span>{formatUnits(course.unitsMin, course.unitsMax)}</span>
+
+          {course.activeReservedMaxCount > 0 && (
+            <HoverTooltip
+              title="Reserved Seating"
+              align="center"
+              openDelay={260}
+              content={() => (
+                <>
+                  {course.activeReservedMaxCount} out of {course.maxEnroll} seats for this class
+                  are reserved.
+                </>
+              )}
+            >
+              <span className="inline-flex items-center gap-1">
+                <InfoCircleIcon size={13} className="shrink-0" />
+                <span>Rsvd</span>
+              </span>
+            </HoverTooltip>
+          )}
+
+          {course.ratingsCount > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <StarIcon size={13} className="shrink-0" />
+              <span>{course.ratingsCount}</span>
+            </span>
+          )}
+
+          {lockedConflictCode && (
+            <span className="inline-flex items-center gap-1 rounded border border-[var(--red-500)]/45 bg-[var(--red-500)]/10 px-1.5 py-0.5 text-[12px] font-medium leading-tight text-[var(--red-500)]">
+              <LockIcon size={11} />
+              <span>Overlaps {lockedConflictCode}</span>
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+});
 
 interface CourseListProps {
   courses: CatalogCourse[];
@@ -46,7 +217,7 @@ interface CourseListProps {
   onClearFilters: () => void;
 }
 
-export function CourseList({
+export const CourseList = memo(function CourseList({
   courses,
   semester,
   search,
@@ -63,8 +234,26 @@ export function CourseList({
   onClearFilters,
 }: CourseListProps) {
   const [scrolled, setScrolled] = useState(false);
+  const scrolledRef = useRef(false);
   const [activeSchedule, setActiveSchedule] = useState<UserSchedule | null>(null);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_BATCH_SIZE);
+  const [prevCoursesRef, setPrevCoursesRef] = useState(courses);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  // Reset rendered batch window cleanly during render when filtered course list changes
+  if (courses !== prevCoursesRef) {
+    setPrevCoursesRef(courses);
+    const selIdx = selectedCourseId
+      ? courses.findIndex((c) => c.id === selectedCourseId)
+      : -1;
+    const minNeeded =
+      selIdx >= INITIAL_BATCH_SIZE ? selIdx + 12 : INITIAL_BATCH_SIZE;
+    if (visibleCount !== minNeeded) {
+      setVisibleCount(minNeeded);
+    }
+  }
 
   useEffect(() => {
     const sync = () => setActiveSchedule(getActiveSchedule(loadSchedules()));
@@ -95,6 +284,68 @@ export function CourseList({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // Progressively expand rendered cards as the user approaches the bottom of the list
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    const root = scrollAreaRef.current;
+    if (!sentinel || !root || visibleCount >= courses.length) return;
+    if (typeof IntersectionObserver === "undefined") {
+      const id = window.setTimeout(() => setVisibleCount(courses.length), 0);
+      return () => window.clearTimeout(id);
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(courses.length, prev + BATCH_INCREMENT));
+        }
+      },
+      { root, rootMargin: "480px 0px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [courses.length, visibleCount]);
+
+  // Precompute locked compulsory schedule intervals once per activeSchedule change
+  const lockedIntervals = useMemo(
+    () => getScheduleLockedIntervals(activeSchedule),
+    [activeSchedule]
+  );
+
+  const visibleCourses = useMemo(
+    () => (visibleCount >= courses.length ? courses : courses.slice(0, visibleCount)),
+    [courses, visibleCount]
+  );
+
+  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const next = e.currentTarget.scrollTop > 4;
+    if (next !== scrolledRef.current) {
+      scrolledRef.current = next;
+      setScrolled(next);
+    }
+  }, []);
+
+  const handleArrowNav = useCallback(
+    (idx: number, direction: 1 | -1, currentEl: HTMLElement) => {
+      const nextIdx =
+        direction === 1
+          ? Math.min(courses.length - 1, idx + 1)
+          : Math.max(0, idx - 1);
+      if (nextIdx === idx || !courses[nextIdx]) return;
+      if (nextIdx >= visibleCount - 4 && visibleCount < courses.length) {
+        setVisibleCount((prev) => Math.min(courses.length, prev + BATCH_INCREMENT));
+      }
+      onSelectCourse(courses[nextIdx]);
+      const sibling =
+        direction === 1
+          ? (currentEl.nextElementSibling as HTMLElement | null)
+          : (currentEl.previousElementSibling as HTMLElement | null);
+      sibling?.focus();
+    },
+    [courses, onSelectCourse, visibleCount]
+  );
+
+  const activeScheduleTerm = activeSchedule?.semester ?? null;
 
   return (
     <section
@@ -148,7 +399,7 @@ export function CourseList({
           </HoverTooltip>
         </div>
 
-        {/* AI Search Expanded CTA (matching live step_179_shot_3_live-ai-search.png) */}
+        {/* AI Search Expanded CTA */}
         {aiSearch && (
           <button
             type="button"
@@ -179,7 +430,8 @@ export function CourseList({
 
       {/* Scrollable Course Cards */}
       <div
-        onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)}
+        ref={scrollAreaRef}
+        onScroll={handleScroll}
         className="bt-no-scrollbar relative z-[1] flex-1 min-h-0 overflow-y-auto px-3 pb-6"
       >
         {courses.length === 0 ? (
@@ -200,170 +452,32 @@ export function CourseList({
           </div>
         ) : (
           <div className="flex flex-col gap-[10px]">
-            {courses.map((course) => {
-              const isSelected = course.id === selectedCourseId;
-              const letter = getLetterGrade(course.allTimeAverageGrade);
-              const pct = getEnrollmentPercent(course.enrolledCount, course.maxEnroll);
-              const sectionBadge = formatSectionBadge(course.number);
-              const detailPreview = getCourseDetail(course);
-              const article = letter && ["A", "F"].includes(letter[0]) ? "an" : "a";
-              const lockedClash =
-                activeSchedule &&
-                `${course.semester} ${course.year}` === activeSchedule.semester
-                  ? detectScheduleConflicts(activeSchedule, course, null, true).find(
-                      (c) => c.isLocked
-                    ) ?? null
+            {visibleCourses.map((course, idx) => {
+              const lockedConflictCode =
+                activeScheduleTerm &&
+                lockedIntervals.length > 0 &&
+                `${course.semester} ${course.year}` === activeScheduleTerm
+                  ? findLockedConflictCodeFast(lockedIntervals, course)
                   : null;
 
               return (
-                <div
+                <CourseListCard
                   key={course.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-current={isSelected ? "true" : undefined}
-                  onClick={() => onSelectCourse(course)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onSelectCourse(course);
-                    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                      e.preventDefault();
-                      const idx = courses.findIndex((c) => c.id === course.id);
-                      const nextIdx =
-                        e.key === "ArrowDown"
-                          ? Math.min(courses.length - 1, idx + 1)
-                          : Math.max(0, idx - 1);
-                      if (nextIdx !== idx && courses[nextIdx]) {
-                        onSelectCourse(courses[nextIdx]);
-                        const sibling =
-                          e.key === "ArrowDown"
-                            ? (e.currentTarget.nextElementSibling as HTMLElement | null)
-                            : (e.currentTarget.previousElementSibling as HTMLElement | null);
-                        sibling?.focus();
-                      }
-                    }
-                  }}
-                  className={`group w-full rounded-[8px] border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--blue-500)] cursor-pointer transition-[background-color,border-color,box-shadow] duration-150 ease-out ${
-                    isSelected
-                      ? "border-[var(--blue-500)]/45 bg-[color-mix(in_srgb,var(--blue-500)_6%,var(--foreground-color))] shadow-[0_1px_2px_rgb(0_0_0/4%)]"
-                      : "border-[var(--border-color)] bg-[var(--foreground-color)] hover:bg-[var(--button-hover-color)] hover:border-[var(--border-color)]"
-                  }`}
-                >
-                  <div className="transition-transform duration-150 ease-out group-active:scale-[0.992]">
-                  {/* Top Row: Subject + CourseNumber + Section Badge | Avg Grade */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="bt-course-heading mb-1 flex items-baseline gap-1.5 text-[16px] leading-none">
-                        <span className="font-[660] text-[var(--heading-color)]">
-                          {course.subject} {course.courseNumber}
-                        </span>
-                        <span className="text-[14px] font-medium text-[var(--paragraph-color)]">
-                          {sectionBadge}
-                        </span>
-                      </div>
-                      <p className="m-0 truncate text-[14px] leading-[1.5] text-[var(--description-color)]">
-                        {course.title}
-                      </p>
-                    </div>
-
-                    {letter && course.allTimeAverageGrade !== null && (
-                      <HoverTooltip
-                        title="Average Grade"
-                        align="end"
-                        openDelay={260}
-                        content={
-                          <>
-                            Students have received {article}{" "}
-                            <span className={`font-medium ${getGradeColorClass(letter)}`}>
-                              {letter} ({course.allTimeAverageGrade.toFixed(3)})
-                            </span>{" "}
-                            in this course on average across all semesters this course has been offered.
-                          </>
-                        }
-                      >
-                        <span
-                          className={`shrink-0 text-[14px] font-semibold leading-none ${getGradeColorClass(letter)}`}
-                        >
-                          {letter}
-                        </span>
-                      </HoverTooltip>
-                    )}
-                  </div>
-
-                  {/* Footer Metadata Row with authentic HoverCards */}
-                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] leading-none text-[var(--paragraph-color)] tabular-nums">
-                    <HoverTooltip
-                      title="Enrollment"
-                      align="start"
-                      openDelay={260}
-                      content={
-                        <div className="flex flex-col gap-1">
-                          <div>
-                            <span className={`font-medium ${getEnrollmentColorClass(pct)}`}>
-                              {course.enrolledCount}/{course.maxEnroll}
-                            </span>{" "}
-                            students are enrolled in this class for this semester.
-                          </div>
-                          {detailPreview.waitlistedCount > 0 && (
-                            <div>
-                              {detailPreview.waitlistedCount}/
-                              {detailPreview.maxWaitlist || detailPreview.waitlistedCount} students
-                              are on the waitlist.
-                            </div>
-                          )}
-                          <div className="italic text-[var(--paragraph-color)]">
-                            Updated 8 minutes ago.
-                          </div>
-                        </div>
-                      }
-                    >
-                      <span className={`font-medium ${getEnrollmentColorClass(pct)}`}>
-                        {pct}% enrolled
-                      </span>
-                    </HoverTooltip>
-
-                    <span>{formatUnits(course.unitsMin, course.unitsMax)}</span>
-
-                    {course.activeReservedMaxCount > 0 && (
-                      <HoverTooltip
-                        title="Reserved Seating"
-                        align="center"
-                        openDelay={260}
-                        content={
-                          <>
-                            {course.activeReservedMaxCount} out of {course.maxEnroll} seats for this
-                            class are reserved.
-                          </>
-                        }
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          <InfoCircleIcon size={13} className="shrink-0" />
-                          <span>Rsvd</span>
-                        </span>
-                      </HoverTooltip>
-                    )}
-
-                    {course.ratingsCount > 0 && (
-                      <span className="inline-flex items-center gap-1">
-                        <StarIcon size={13} className="shrink-0" />
-                        <span>{course.ratingsCount}</span>
-                      </span>
-                    )}
-
-                    {lockedClash && (
-                      <span className="inline-flex items-center gap-1 rounded border border-[var(--red-500)]/45 bg-[var(--red-500)]/10 px-1.5 py-0.5 text-[12px] font-medium leading-tight text-[var(--red-500)]">
-                        <LockIcon size={11} />
-                        <span>Overlaps {lockedClash.conflictingCode}</span>
-                      </span>
-                    )}
-                  </div>
-                  </div>
-                </div>
+                  course={course}
+                  index={idx}
+                  isSelected={course.id === selectedCourseId}
+                  lockedConflictCode={lockedConflictCode}
+                  onSelect={onSelectCourse}
+                  onArrowNav={handleArrowNav}
+                />
               );
             })}
+            {visibleCount < courses.length && (
+              <div ref={sentinelRef} aria-hidden="true" className="h-4 w-full shrink-0" />
+            )}
           </div>
         )}
       </div>
     </section>
   );
-}
+});

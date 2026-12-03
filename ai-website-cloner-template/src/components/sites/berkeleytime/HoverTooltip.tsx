@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 
 interface HoverTooltipProps {
   children: ReactNode;
-  content: ReactNode;
+  content: ReactNode | (() => ReactNode);
   title?: string;
   compact?: boolean;
   interactive?: boolean;
@@ -116,8 +116,8 @@ export function HoverTooltip({
         setOpen(false);
       }
     };
-    window.addEventListener("scroll", onScrollOrResize, true);
-    window.addEventListener("resize", onScrollOrResize);
+    window.addEventListener("scroll", onScrollOrResize, { capture: true, passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
     document.addEventListener("mousedown", onOutsideClick);
     return () => {
       window.removeEventListener("scroll", onScrollOrResize, true);
@@ -138,6 +138,12 @@ export function HoverTooltip({
         }
       }
     : undefined;
+
+  const resolvedContent = open
+    ? typeof content === "function"
+      ? content()
+      : content
+    : null;
 
   return (
     <span
@@ -172,7 +178,7 @@ export function HoverTooltip({
           >
             {compact ? (
               <div className="px-3 py-2 text-[13px] font-medium leading-[1.35] text-[var(--heading-color)]">
-                {content}
+                {resolvedContent}
               </div>
             ) : title ? (
               <>
@@ -180,11 +186,11 @@ export function HoverTooltip({
                   {title}
                 </div>
                 <div className="p-3 text-[13px] font-normal leading-[1.5] text-[var(--secondary-color)]">
-                  {content}
+                  {resolvedContent}
                 </div>
               </>
             ) : (
-              content
+              resolvedContent
             )}
           </div>,
           document.body

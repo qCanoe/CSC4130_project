@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import type {
   CatalogCourse,
@@ -10,8 +11,6 @@ import type {
 import {
   buildEnrollmentUrlForCourse,
   buildGradesUrlForCourse,
-} from "@/lib/berkeleytime/user-store";
-import {
   formatComponentLabel,
   formatFinalExam,
   formatLocationName,
@@ -22,7 +21,7 @@ import {
   getEnrollmentPercent,
   getGradeColorClass,
   getLetterGrade,
-} from "@/lib/berkeleytime/utils";
+} from "@/lib/berkeleytime/format-utils";
 import {
   ArmchairIcon,
   ArrowRightIcon,
@@ -37,8 +36,26 @@ import {
 } from "./icons";
 import { HoverTooltip } from "./HoverTooltip";
 import { LocationHoverCard } from "./LocationHoverCard";
-import { GradeChart } from "./GradeChart";
-import { EnrollmentChart } from "./EnrollmentChart";
+
+const GradeChart = dynamic(
+  () => import("./GradeChart").then((m) => m.GradeChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[260px] w-full rounded-[6px] border border-[var(--border-color)] bg-[var(--backdrop-color)]/40" />
+    ),
+  }
+);
+
+const EnrollmentChart = dynamic(
+  () => import("./EnrollmentChart").then((m) => m.EnrollmentChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[260px] w-full rounded-[6px] border border-[var(--border-color)] bg-[var(--backdrop-color)]/40" />
+    ),
+  }
+);
 
 interface OutgoingCourseSnapshot {
   course: CatalogCourse;
@@ -306,7 +323,7 @@ interface CourseDetailProps {
   onSuggestEdit: () => void;
 }
 
-export function CourseDetail({
+export const CourseDetail = memo(function CourseDetail({
   course,
   detail,
   activeTab,
@@ -1213,4 +1230,4 @@ export function CourseDetail({
       </div>
     </main>
   );
-}
+});

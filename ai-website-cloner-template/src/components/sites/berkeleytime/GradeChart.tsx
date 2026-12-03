@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { GradeDistributionData } from "@/lib/berkeleytime/types";
-import { GRADE_LETTERS } from "@/lib/berkeleytime/utils";
+import { GRADE_LETTERS } from "@/lib/berkeleytime/format-utils";
 import { ArrowUpRightIcon } from "./icons";
 
 interface GradeChartProps {

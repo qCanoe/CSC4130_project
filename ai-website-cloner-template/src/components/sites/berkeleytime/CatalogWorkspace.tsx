@@ -1,19 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type {
   CatalogCourse,
   CatalogFilterState,
+  CourseDetailData,
   DetailTab,
 } from "@/lib/berkeleytime/types";
 import {
   buildCourseUrl,
-  CATALOG_DATA,
   DEFAULT_FILTERS,
   filterAndSortCourses,
+} from "@/lib/berkeleytime/format-utils";
+import {
+  CATALOG_INDEX as CATALOG_DATA,
+  getCatalogCourseById,
   getCourseDetail,
-} from "@/lib/berkeleytime/utils";
+  getCoursesForTerm,
+  isCourseDetailsLoaded,
+  preloadCourseDetails,
+  seedCourseDetail,
+  subscribeCourseDetailsLoaded,
+} from "@/lib/berkeleytime/catalog-store";
 import {
   loadSchedules,
   subscribeScheduleSync,
@@ -34,14 +43,22 @@ import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./icons";
 
 interface CatalogWorkspaceProps {
   initialCourseId?: string | null;
+  initialDetail?: CourseDetailData | null;
 }
 
 type LayoutMode = "full" | "semi-compact" | "compact";
 
-export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspaceProps) {
+export function CatalogWorkspace({
+  initialCourseId = null,
+  initialDetail = null,
+}: CatalogWorkspaceProps) {
+  if (initialCourseId && initialDetail) {
+    seedCourseDetail(initialCourseId, initialDetail);
+  }
+
   const [filters, setFilters] = useState<CatalogFilterState>(() => {
     if (initialCourseId) {
-      const matched = CATALOG_DATA.courses.find((c) => c.id === initialCourseId);
+      const matched = getCatalogCourseById(initialCourseId);
       if (matched) {
         return {
           ...DEFAULT_FILTERS,
@@ -51,6 +68,7 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
     }
     return DEFAULT_FILTERS;
   });
+  const [detailsReady, setDetailsReady] = useState<boolean>(() => isCourseDetailsLoaded());
 
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(
     initialCourseId
@@ -118,39 +136,81 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  // Exact Berkeleytime responsive breakpoints: >=1400 full, 992..1399 semi-compact, <992 compact
   useEffect(() => {
+    if (detailsReady) return;
+    return subscribeCourseDetailsLoaded(() => setDetailsReady(true));
+  }, [detailsReady]);
+
+  useEffect(() => {
+    if (selectedCourseId && !isCourseDetailsLoaded()) {
+      void preloadCourseDetails();
+    }
+  }, [selectedCourseId]);
+
+  // Exact Berkeleytime responsive breakpoints via matchMedia (only fires on breakpoint crossings!)
+  useEffect(() => {
+    const mqFull = window.matchMedia("(min-width: 1400px)");
+    const mqSemi = window.matchMedia("(min-width: 992px)");
     const updateMode = () => {
-      const w = window.innerWidth;
-      if (w >= 1400) {
+      if (mqFull.matches) {
         setLayoutMode("full");
-      } else if (w >= 992) {
+      } else if (mqSemi.matches) {
         setLayoutMode("semi-compact");
       } else {
         setLayoutMode("compact");
       }
     };
     updateMode();
-    window.addEventListener("resize", updateMode);
-    return () => window.removeEventListener("resize", updateMode);
+    mqFull.addEventListener("change", updateMode);
+    mqSemi.addEventListener("change", updateMode);
+    return () => {
+      mqFull.removeEventListener("change", updateMode);
+      mqSemi.removeEventListener("change", updateMode);
+    };
   }, []);
 
+  const deferredFilters = useDeferredValue(filters);
+
   const filteredCourses = useMemo(
-    () => filterAndSortCourses(CATALOG_DATA.courses, filters),
-    [filters]
+    () =>
+      filterAndSortCourses(
+        CATALOG_DATA.courses,
+        deferredFilters,
+        getCoursesForTerm(deferredFilters.semester)
+      ),
+    [deferredFilters]
   );
 
   const selectedCourse = useMemo<CatalogCourse | null>(() => {
     if (!selectedCourseId) return null;
-    return (
-      CATALOG_DATA.courses.find((c) => c.id === selectedCourseId) ?? null
-    );
+    return getCatalogCourseById(selectedCourseId) ?? null;
   }, [selectedCourseId]);
 
   const selectedDetail = useMemo(
     () => (selectedCourse ? getCourseDetail(selectedCourse) : null),
-    [selectedCourse]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectedCourse, detailsReady]
   );
+
+  const filteredCoursesRef = useRef(filteredCourses);
+  useEffect(() => {
+    filteredCoursesRef.current = filteredCourses;
+  }, [filteredCourses]);
+
+  const selectedCourseRef = useRef(selectedCourse);
+  useEffect(() => {
+    selectedCourseRef.current = selectedCourse;
+  }, [selectedCourse]);
+
+  const activeTabRef = useRef(activeTab);
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  const layoutModeRef = useRef(layoutMode);
+  useEffect(() => {
+    layoutModeRef.current = layoutMode;
+  }, [layoutMode]);
 
   const hasActiveFilters = Boolean(
     filters.department ||
@@ -176,35 +236,124 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
     }));
   }, []);
 
-  const handleSelectCourse = useCallback(
-    (course: CatalogCourse) => {
-      if (selectedCourseId && selectedCourseId !== course.id) {
-        const prevIdx = filteredCourses.findIndex((c) => c.id === selectedCourseId);
-        const nextIdx = filteredCourses.findIndex((c) => c.id === course.id);
-        if (prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx) {
-          setCourseDirection(nextIdx > prevIdx ? "down" : "up");
-        } else {
-          setCourseDirection("none");
-        }
-      } else if (!selectedCourseId) {
+  const handleSearchChange = useCallback(
+    (val: string) => handleFilterChange({ search: val }),
+    [handleFilterChange]
+  );
+
+  const handleToggleAiSearch = useCallback(() => {
+    setFilters((prev) => ({ ...prev, aiSearch: !prev.aiSearch }));
+  }, []);
+
+  const handleRunAiSearch = useCallback(() => {
+    const q = filters.search.trim();
+    showToast(
+      q
+        ? `Filtered ${filteredCoursesRef.current.length} matching classes for "${q}"`
+        : "Enter a topic or question to search with AI"
+    );
+  }, [filters.search, showToast]);
+
+  const handleOpenFilters = useCallback(() => {
+    setHasToggledFilters(true);
+    setFiltersExpanded(true);
+  }, []);
+
+  const handleSelectCourse = useCallback((course: CatalogCourse) => {
+    void preloadCourseDetails();
+    const prevId = selectedCourseRef.current?.id ?? null;
+    if (prevId && prevId !== course.id) {
+      const list = filteredCoursesRef.current;
+      const prevIdx = list.findIndex((c) => c.id === prevId);
+      const nextIdx = list.findIndex((c) => c.id === course.id);
+      if (prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx) {
+        setCourseDirection(nextIdx > prevIdx ? "down" : "up");
+      } else {
         setCourseDirection("none");
       }
+    } else if (!prevId) {
+      setCourseDirection("none");
+    }
 
-      setSelectedCourseId(course.id);
-      if (activeTab === "ratings") {
-        setActiveTab("overview");
-      }
-      if (layoutMode === "compact") {
-        setCompactDrawerOpen(false);
-        setFiltersExpanded(false);
-      }
-      const nextUrl = buildCourseUrl(course);
-      if (window.location.pathname !== nextUrl) {
-        window.history.pushState({ courseId: course.id }, "", nextUrl);
-      }
-    },
-    [activeTab, filteredCourses, layoutMode, selectedCourseId]
-  );
+    setSelectedCourseId(course.id);
+    if (activeTabRef.current === "ratings") {
+      setActiveTab("overview");
+    }
+    if (layoutModeRef.current === "compact") {
+      setCompactDrawerOpen(false);
+      setFiltersExpanded(false);
+    }
+    const nextUrl = buildCourseUrl(course);
+    if (window.location.pathname !== nextUrl) {
+      window.history.pushState({ courseId: course.id }, "", nextUrl);
+    }
+  }, []);
+
+  const handleToggleBookmark = useCallback(() => {
+    const course = selectedCourseRef.current;
+    if (!course) return;
+    const res = toggleBookmarkId(course.id);
+    setBookmarkedIds(new Set(res.ids));
+    if (res.bookmarked) {
+      showToast(`Bookmarked ${course.subject} ${course.courseNumber}`, {
+        href: "/gradtrak/dashboard?bookmarks=1",
+        actionLabel: "View in Gradtrak",
+      });
+    } else {
+      showToast(`Removed ${course.subject} ${course.courseNumber} from bookmarks`);
+    }
+  }, [showToast]);
+
+  const handleToggleNotify = useCallback(() => {
+    const course = selectedCourseRef.current;
+    if (!course) return;
+    const res = toggleAlertId(course.id);
+    setNotifyIds(new Set(res.ids));
+    showToast(
+      res.notifying
+        ? `Seat alerts enabled for ${course.subject} ${course.courseNumber}`
+        : `Seat alerts disabled for ${course.subject} ${course.courseNumber}`
+    );
+  }, [showToast]);
+
+  const handleToggleSchedule = useCallback(() => {
+    const course = selectedCourseRef.current;
+    if (!course) return;
+    const res = toggleCourseInPrimarySchedule(course.id);
+    const primary = loadSchedules()[0];
+    if (res.added) {
+      showToast(
+        `Added ${course.subject} ${course.courseNumber} to "${res.scheduleName}"`,
+        {
+          href: primary ? `/schedules/${primary.id}` : "/schedules",
+          actionLabel: "Open Scheduler",
+        }
+      );
+    } else {
+      showToast(
+        `Removed ${course.subject} ${course.courseNumber} from "${res.scheduleName}"`
+      );
+    }
+  }, [showToast]);
+
+  const handleCopyLink = useCallback(() => {
+    const course = selectedCourseRef.current;
+    if (!course) return;
+    const url = `${window.location.origin}${buildCourseUrl(course)}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    showToast("Opened Simulated SIS & copied local course link");
+  }, [showToast]);
+
+  const handleRequireSignIn = useCallback((reason: string) => {
+    setModalInfo({ title: "CUHK-SZ Student Demo", body: reason });
+  }, []);
+
+  const handleSuggestEdit = useCallback(() => {
+    setModalInfo({
+      title: "Course attendance & recording feedback",
+      body: "Attendance and lecture recording indicators in PlanPlayground are simulated from CUHK-SZ student course feedback.",
+    });
+  }, []);
 
   // Handle browser back/forward navigation
   useEffect(() => {
@@ -240,19 +389,11 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
               selectedCourseId={selectedCourseId}
               hasActiveFilters={hasActiveFilters}
               showFilterButton={false}
-              onSearchChange={(val) => handleFilterChange({ search: val })}
-              onToggleAiSearch={() =>
-                handleFilterChange({ aiSearch: !filters.aiSearch })
-              }
-              onRunAiSearch={() =>
-                showToast(
-                  filters.search.trim()
-                    ? `Filtered ${filteredCourses.length} matching classes for "${filters.search.trim()}"`
-                    : "Enter a topic or question to search with AI"
-                )
-              }
+              onSearchChange={handleSearchChange}
+              onToggleAiSearch={handleToggleAiSearch}
+              onRunAiSearch={handleRunAiSearch}
               onSelectCourse={handleSelectCourse}
-              onOpenFilters={() => setFiltersExpanded(true)}
+              onOpenFilters={handleOpenFilters}
               onClearFilters={handleClearFilters}
             />
           </div>
@@ -291,18 +432,11 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
                   selectedCourseId={selectedCourseId}
                   hasActiveFilters={hasActiveFilters}
                   showFilterButton
-                  onSearchChange={(val) => handleFilterChange({ search: val })}
-                  onToggleAiSearch={() =>
-                    handleFilterChange({ aiSearch: !filters.aiSearch })
-                  }
-                  onRunAiSearch={() =>
-                    showToast(`Showing ${filteredCourses.length} classes`)
-                  }
+                  onSearchChange={handleSearchChange}
+                  onToggleAiSearch={handleToggleAiSearch}
+                  onRunAiSearch={handleRunAiSearch}
                   onSelectCourse={handleSelectCourse}
-                  onOpenFilters={() => {
-                    setHasToggledFilters(true);
-                    setFiltersExpanded(true);
-                  }}
+                  onOpenFilters={handleOpenFilters}
                   onClearFilters={handleClearFilters}
                 />
               </div>
@@ -366,15 +500,11 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
                     hasActiveFilters={hasActiveFilters}
                     showFilterButton
                     compactMode
-                    onSearchChange={(val) => handleFilterChange({ search: val })}
-                    onToggleAiSearch={() =>
-                      handleFilterChange({ aiSearch: !filters.aiSearch })
-                    }
-                    onRunAiSearch={() =>
-                      showToast(`Showing ${filteredCourses.length} classes`)
-                    }
+                    onSearchChange={handleSearchChange}
+                    onToggleAiSearch={handleToggleAiSearch}
+                    onRunAiSearch={handleRunAiSearch}
                     onSelectCourse={handleSelectCourse}
-                    onOpenFilters={() => setFiltersExpanded(true)}
+                    onOpenFilters={handleOpenFilters}
                     onClearFilters={handleClearFilters}
                   />
                 )}
@@ -406,67 +536,12 @@ export function CatalogWorkspace({ initialCourseId = null }: CatalogWorkspacePro
           notifying={selectedCourse ? notifyIds.has(selectedCourse.id) : false}
           inSchedule={selectedCourse ? scheduleIds.has(selectedCourse.id) : false}
           onChangeTab={setActiveTab}
-          onToggleBookmark={() => {
-            if (!selectedCourse) return;
-            const res = toggleBookmarkId(selectedCourse.id);
-            setBookmarkedIds(new Set(res.ids));
-            if (res.bookmarked) {
-              showToast(
-                `Bookmarked ${selectedCourse.subject} ${selectedCourse.courseNumber}`,
-                {
-                  href: "/gradtrak/dashboard?bookmarks=1",
-                  actionLabel: "View in Gradtrak",
-                }
-              );
-            } else {
-              showToast(
-                `Removed ${selectedCourse.subject} ${selectedCourse.courseNumber} from bookmarks`
-              );
-            }
-          }}
-          onToggleNotify={() => {
-            if (!selectedCourse) return;
-            const res = toggleAlertId(selectedCourse.id);
-            setNotifyIds(new Set(res.ids));
-            showToast(
-              res.notifying
-                ? `Seat alerts enabled for ${selectedCourse.subject} ${selectedCourse.courseNumber}`
-                : `Seat alerts disabled for ${selectedCourse.subject} ${selectedCourse.courseNumber}`
-            );
-          }}
-          onToggleSchedule={() => {
-            if (!selectedCourse) return;
-            const res = toggleCourseInPrimarySchedule(selectedCourse.id);
-            const primary = loadSchedules()[0];
-            if (res.added) {
-              showToast(
-                `Added ${selectedCourse.subject} ${selectedCourse.courseNumber} to "${res.scheduleName}"`,
-                {
-                  href: primary ? `/schedules/${primary.id}` : "/schedules",
-                  actionLabel: "Open Scheduler",
-                }
-              );
-            } else {
-              showToast(
-                `Removed ${selectedCourse.subject} ${selectedCourse.courseNumber} from "${res.scheduleName}"`
-              );
-            }
-          }}
-          onCopyLink={() => {
-            if (!selectedCourse) return;
-            const url = `${window.location.origin}${buildCourseUrl(selectedCourse)}`;
-            navigator.clipboard?.writeText(url).catch(() => {});
-            showToast("Opened Simulated SIS & copied local course link");
-          }}
-          onRequireSignIn={(reason) =>
-            setModalInfo({ title: "CUHK-SZ Student Demo", body: reason })
-          }
-          onSuggestEdit={() =>
-            setModalInfo({
-              title: "Course attendance & recording feedback",
-              body: "Attendance and lecture recording indicators in PlanPlayground are simulated from CUHK-SZ student course feedback.",
-            })
-          }
+          onToggleBookmark={handleToggleBookmark}
+          onToggleNotify={handleToggleNotify}
+          onToggleSchedule={handleToggleSchedule}
+          onCopyLink={handleCopyLink}
+          onRequireSignIn={handleRequireSignIn}
+          onSuggestEdit={handleSuggestEdit}
         />
       </div>
 
