@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import type { ThemePreference } from "@/lib/berkeleytime/types";
 import {
@@ -16,9 +17,13 @@ import {
   resetAllDemoData,
   saveSignedIn,
   subscribeScheduleSync,
-} from "@/lib/berkeleytime/scheduler-store";
+} from "@/lib/berkeleytime/shell-storage";
 import { Navbar } from "./Navbar";
-import { HelpModal } from "./HelpModal";
+
+const HelpModal = dynamic(
+  () => import("./HelpModal").then((m) => m.HelpModal),
+  { ssr: false }
+);
 
 type RouteGroup =
   | "catalog"

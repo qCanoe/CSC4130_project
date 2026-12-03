@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ThemePreference } from "@/lib/berkeleytime/types";
@@ -33,7 +33,7 @@ const NAV_ITEMS = [
   { label: "Enrollment", href: "/enrollment", match: "enrollment" },
 ] as const;
 
-export function Navbar({
+export const Navbar = memo(function Navbar({
   theme,
   resolvedTheme,
   onChangeTheme,
@@ -402,4 +402,4 @@ export function Navbar({
       )}
     </>
   );
-}
+});

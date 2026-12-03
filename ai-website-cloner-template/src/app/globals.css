@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is([data-theme="dark"] *, .dark *));
 
@@ -156,6 +154,11 @@ body[data-theme="dark"] {
     box-sizing: border-box;
     border-color: var(--border-color);
   }
+
+  :where(button, a, input, select, textarea, [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--blue-500);
+    outline-offset: 2px;
+  }
 }
 
 html,
@@ -168,7 +171,6 @@ body {
   overflow: hidden;
   font-family: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 
 ::selection {
@@ -184,11 +186,6 @@ textarea {
 a {
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
-}
-
-:where(button, a, input, select, textarea, [tabindex="0"]):focus-visible {
-  outline: 2px solid var(--blue-500);
-  outline-offset: 2px;
 }
 
 h1,
@@ -572,39 +569,33 @@ p {
 @keyframes ppCourseEnterDown {
   0% {
     opacity: 0;
-    transform: translate3d(0, 14px, 0);
-    filter: blur(3px);
+    transform: translate3d(0, 12px, 0);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
 }
 
 @keyframes ppCourseEnterUp {
   0% {
     opacity: 0;
-    transform: translate3d(0, -14px, 0);
-    filter: blur(3px);
+    transform: translate3d(0, -12px, 0);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
 }
 
 @keyframes ppCourseEnterFade {
   0% {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
-    filter: blur(2.5px);
+    transform: translate3d(0, 6px, 0);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
 }
 
@@ -612,12 +603,10 @@ p {
   0% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, -10px, 0);
-    filter: blur(3px);
+    transform: translate3d(0, -8px, 0);
   }
 }
 
@@ -625,12 +614,10 @@ p {
   0% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
-    filter: blur(3px);
+    transform: translate3d(0, 8px, 0);
   }
 }
 
@@ -638,38 +625,32 @@ p {
   0% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, -5px, 0);
-    filter: blur(2.5px);
+    transform: translate3d(0, -4px, 0);
   }
 }
 
 @keyframes ppTabGlideRight {
   0% {
     opacity: 0;
-    transform: translate3d(14px, 0, 0);
-    filter: blur(2px);
+    transform: translate3d(12px, 0, 0);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
 }
 
 @keyframes ppTabGlideLeft {
   0% {
     opacity: 0;
-    transform: translate3d(-14px, 0, 0);
-    filter: blur(2px);
+    transform: translate3d(-12px, 0, 0);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
 }
 
@@ -705,34 +686,28 @@ p {
 }
 
 .pp-anim-course-down {
-  animation: ppCourseEnterDown 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity, filter;
+  animation: ppCourseEnterDown 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .pp-anim-course-up {
-  animation: ppCourseEnterUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity, filter;
+  animation: ppCourseEnterUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .pp-anim-course-fade {
-  animation: ppCourseEnterFade 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity, filter;
+  animation: ppCourseEnterFade 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Outgoing ghost cross-dissolve layer during course switch */
 .pp-course-exit-up {
-  animation: ppCourseExitUp 0.18s cubic-bezier(0.4, 0, 1, 1) forwards;
-  will-change: transform, opacity, filter;
+  animation: ppCourseExitUp 0.16s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 .pp-course-exit-down {
-  animation: ppCourseExitDown 0.18s cubic-bezier(0.4, 0, 1, 1) forwards;
-  will-change: transform, opacity, filter;
+  animation: ppCourseExitDown 0.16s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 .pp-course-exit-fade {
-  animation: ppCourseExitFade 0.17s cubic-bezier(0.4, 0, 1, 1) forwards;
-  will-change: transform, opacity, filter;
+  animation: ppCourseExitFade 0.15s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 .pp-course-ghost-mask {
@@ -904,4 +879,21 @@ p {
     rgb(255 255 255 / 16%) 10px
   );
   opacity: 0.55;
+}
+
+/* Rendering containment for strictly below-the-fold list cards & timetable columns */
+.pp-deferred-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 104px;
+}
+
+.pp-grid-col {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 150px auto 840px;
+}
+
+@supports not (content-visibility: auto) {
+  .pp-grid-col {
+    contain: layout style paint;
+  }
 }

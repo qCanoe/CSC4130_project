@@ -6,8 +6,8 @@ import "./globals.css";
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   display: "swap",
+  preload: true,
 });
 
 export const metadata: Metadata = {
@@ -19,6 +19,8 @@ export const metadata: Metadata = {
     apple: "/sites/berkeleytime/favicon.png",
   },
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("bt-theme");var r=t==="dark"?"dark":t==="system"?(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"):"light";document.body.setAttribute("data-theme",r);}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -32,6 +34,7 @@ export default function RootLayout({
         className="h-full overflow-hidden bg-[var(--background-color)] text-[var(--heading-color)] font-sans"
         suppressHydrationWarning
       >
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <BerkeleytimeShell>{children}</BerkeleytimeShell>
       </body>
     </html>
