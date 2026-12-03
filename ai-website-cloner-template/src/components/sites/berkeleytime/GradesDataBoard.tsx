@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import type { ComputedGradeSeries } from "@/lib/berkeleytime/analytics-utils";
-import { computeGradePercentile } from "@/lib/berkeleytime/analytics-utils";
+import {
+  buildCatalogUrlForAnalyticsCourse,
+  computeGradePercentile,
+} from "@/lib/berkeleytime/analytics-utils";
 import {
   buildEnrollmentUrlForCourse,
-  findCatalogCourseUrlByCode,
-} from "@/lib/berkeleytime/user-store";
-import { getGradeColorClass, getLetterGrade } from "@/lib/berkeleytime/utils";
+  getGradeColorClass,
+  getLetterGrade,
+} from "@/lib/berkeleytime/format-utils";
 import { ArrowUpRightIcon } from "./icons";
 
 interface GradesDataBoardProps {
@@ -49,7 +52,7 @@ export function GradesDataBoard({
           <h2 className="bt-course-heading m-0 text-[18px] font-semibold leading-[1.3] text-[var(--heading-color)]">
             {selectedSeries ? (
               <Link
-                href={findCatalogCourseUrlByCode(selectedSeries.course.code)}
+                href={buildCatalogUrlForAnalyticsCourse(selectedSeries.course)}
                 className="text-inherit no-underline hover:underline"
               >
                 {selectedSeries.course.code}
@@ -149,7 +152,7 @@ export function GradesDataBoard({
       {selectedSeries && (
         <div className="mt-5 flex flex-wrap items-center gap-3 max-[1000px]:mt-3">
           <Link
-            href={findCatalogCourseUrlByCode(selectedSeries.course.code)}
+            href={buildCatalogUrlForAnalyticsCourse(selectedSeries.course)}
             className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--blue-500)] no-underline hover:underline"
           >
             <span>Open in Catalog</span>

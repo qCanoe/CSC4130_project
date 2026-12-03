@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import type { ComputedGradeSeries } from "@/lib/berkeleytime/analytics-utils";
-import { GRADE_LETTERS } from "@/lib/berkeleytime/utils";
+import { GRADE_LETTERS } from "@/lib/berkeleytime/format-utils";
 import { EmptyGridHashIcon } from "./icons";
 
 interface GradesDistributionChartProps {

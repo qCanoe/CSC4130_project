@@ -1,33 +1,46 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ANALYTICS_COURSES,
   MAX_COMPARE_SERIES,
+  buildCatalogUrlForAnalyticsCourse,
   decodeEnrollmentInputParam,
   encodeEnrollmentInputParam,
+  findAnalyticsCourse,
   formatAverageGradeTooltip,
   getCourseSemesters,
   getEnrollmentHistoryForTerm,
+  isAnalyticsHistoriesLoaded,
+  loadAnalyticsHistories,
   pickNextSeriesColor,
   type AnalyticsCourse,
   type ComputedEnrollmentSeries,
 } from "@/lib/berkeleytime/analytics-utils";
 import {
   buildGradesUrlForCourse,
-  findCatalogCourseUrlByCode,
-} from "@/lib/berkeleytime/user-store";
-import {
   formatUnits,
   getEnrollmentColorClass,
   getGradeColorClass,
   getLetterGrade,
-} from "@/lib/berkeleytime/utils";
+} from "@/lib/berkeleytime/format-utils";
 import { AnalyticsCombobox, type ComboboxOption } from "./AnalyticsCombobox";
-import { EnrollmentMultiChart } from "./EnrollmentMultiChart";
 import { HoverTooltip } from "./HoverTooltip";
+
+const EnrollmentMultiChart = dynamic(
+  () => import("./EnrollmentMultiChart").then((m) => m.EnrollmentMultiChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex flex-1 min-h-[360px] items-center justify-center text-[13px] text-[var(--paragraph-color)]">
+        Loading enrollment chart...
+      </div>
+    ),
+  }
+);
 import {
   ChevronRightIcon,
   EditPencilIcon,
@@ -174,6 +187,22 @@ export function EnrollmentPageClient() {
       const timer = window.setTimeout(() => {
         setSeriesList(loaded);
       }, 0);
+      if (!isAnalyticsHistoriesLoaded()) {
+        loadAnalyticsHistories().then(() => {
+          setSeriesList((prev) =>
+            prev.map((item) =>
+              buildEnrollmentSeries(
+                item.course,
+                item.semester,
+                item.year,
+                item.sessionId,
+                item.sectionNumber,
+                item.color
+              )
+            )
+          );
+        });
+      }
       return () => window.clearTimeout(timer);
     } else if (typeof window !== "undefined") {
       window.history.replaceState(null, "", "/enrollment");
@@ -191,7 +220,7 @@ export function EnrollmentPageClient() {
   };
 
   const selectedCourse = useMemo(
-    () => ANALYTICS_COURSES.find((c) => c.code === selectedCourseCode) ?? null,
+    () => (selectedCourseCode ? findAnalyticsCourse(selectedCourseCode) : null),
     [selectedCourseCode]
   );
 
@@ -241,6 +270,7 @@ export function EnrollmentPageClient() {
     setSelectedCourseCode(code);
     setSelectedSemester(null);
     if (code) {
+      void loadAnalyticsHistories();
       window.setTimeout(() => setSemesterDropdownOpen(true), 20);
     } else {
       setSemesterDropdownOpen(false);
@@ -272,6 +302,23 @@ export function EnrollmentPageClient() {
     const nextList = [entry, ...seriesList];
     setSeriesList(nextList);
     syncUrlParams(nextList);
+
+    if (!isAnalyticsHistoriesLoaded()) {
+      loadAnalyticsHistories().then(() => {
+        setSeriesList((prev) =>
+          prev.map((item) =>
+            buildEnrollmentSeries(
+              item.course,
+              item.semester,
+              item.year,
+              item.sessionId,
+              item.sectionNumber,
+              item.color
+            )
+          )
+        );
+      });
+    }
   };
 
   const handleEditCourse = (item: ComputedEnrollmentSeries) => {
@@ -461,7 +508,7 @@ export function EnrollmentPageClient() {
                         </div>
 
                         <Link
-                          href={findCatalogCourseUrlByCode(item.course.code)}
+                          href={buildCatalogUrlForAnalyticsCourse(item.course)}
                           onClick={(e) => e.stopPropagation()}
                           className="mt-1 block truncate text-[14px] leading-[1.4] text-[var(--description-color)] no-underline hover:text-[var(--heading-color)] hover:underline"
                         >

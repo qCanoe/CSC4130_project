@@ -8,6 +8,7 @@ import {
   computeGradeDistributionForSlice,
   decodeGradeInputParam,
   encodeGradeInputParam,
+  findAnalyticsCourse,
   formatAverageGradeTooltip,
   getCourseInstructors,
   getCourseSemesters,
@@ -15,7 +16,7 @@ import {
   type AnalyticsCourse,
   type ComputedGradeSeries,
 } from "@/lib/berkeleytime/analytics-utils";
-import { getGradeColorClass, getLetterGrade } from "@/lib/berkeleytime/utils";
+import { getGradeColorClass, getLetterGrade } from "@/lib/berkeleytime/format-utils";
 import { AnalyticsCombobox, type ComboboxOption } from "./AnalyticsCombobox";
 import { GradesDataBoard } from "./GradesDataBoard";
 import { GradesDistributionChart } from "./GradesDistributionChart";
@@ -126,7 +127,7 @@ export function GradesPageClient() {
   };
 
   const selectedCourse = useMemo(
-    () => ANALYTICS_COURSES.find((c) => c.code === selectedCourseCode) ?? null,
+    () => (selectedCourseCode ? findAnalyticsCourse(selectedCourseCode) : null),
     [selectedCourseCode]
   );
 
