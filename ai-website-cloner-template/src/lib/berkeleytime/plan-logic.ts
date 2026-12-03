@@ -2,7 +2,12 @@
 
 import type { CatalogCourse, CourseDetailData, MeetingSlot } from "./types";
 import type { UserSchedule } from "./scheduler-store";
-import { CATALOG_DATA, formatMeetingTime, getCourseDetail } from "./utils";
+import { formatMeetingTime, toMinutes } from "./format-utils";
+import {
+  getCatalogCourseById,
+  getCourseDetail,
+  getSiblingCourses,
+} from "./catalog-store";
 
 export interface SisWindowInfo {
   term: string;
@@ -44,12 +49,7 @@ const HALF_SLOTS: ReadonlyArray<{ label: string; start: number; end: number }> =
 ];
 
 export function timeToMinutes(t: string | null | undefined): number | null {
-  if (!t) return null;
-  const parts = t.split(":");
-  const h = parseInt(parts[0], 10);
-  const m = parseInt(parts[1] || "0", 10);
-  if (Number.isNaN(h)) return null;
-  return h * 60 + (Number.isNaN(m) ? 0 : m);
+  return toMinutes(t);
 }
 
 export function formatMinutes24(mins: number): string {
@@ -66,15 +66,94 @@ export interface TimeInterval {
 
 export function extractMeetingIntervals(meetings: MeetingSlot[]): TimeInterval[] {
   const out: TimeInterval[] = [];
-  for (const m of meetings) {
+  for (let i = 0; i < meetings.length; i++) {
+    const m = meetings[i];
     const s = timeToMinutes(m.startTime);
     const e = timeToMinutes(m.endTime);
     if (s === null || e === null || e <= s) continue;
-    m.days.forEach((active, dIdx) => {
-      if (active) out.push({ dayIndex: dIdx, startMin: s, endMin: e });
-    });
+    for (let dIdx = 0; dIdx < m.days.length; dIdx++) {
+      if (m.days[dIdx]) out.push({ dayIndex: dIdx, startMin: s, endMin: e });
+    }
   }
   return out;
+}
+
+const courseIntervalCache = new WeakMap<CatalogCourse, TimeInterval[]>();
+
+export function getCoursePrimaryIntervals(course: CatalogCourse): TimeInterval[] {
+  let cached = courseIntervalCache.get(course);
+  if (!cached) {
+    cached = extractMeetingIntervals(course.meetings);
+    courseIntervalCache.set(course, cached);
+  }
+  return cached;
+}
+
+export interface LockedIntervalEntry {
+  courseId: string;
+  subject: string;
+  courseNumber: string;
+  code: string;
+  intervals: TimeInterval[];
+}
+
+export function getScheduleLockedIntervals(
+  schedule: UserSchedule | null
+): LockedIntervalEntry[] {
+  if (!schedule) return [];
+  const locked: LockedIntervalEntry[] = [];
+  for (let i = 0; i < schedule.classes.length; i++) {
+    const entry = schedule.classes[i];
+    if (entry.hidden || !entry.locked) continue;
+    const existing = getCatalogCourseById(entry.courseId);
+    if (!existing) continue;
+    const intervals = [...getCoursePrimaryIntervals(existing)];
+    if (entry.selectedSectionId) {
+      const d = getCourseDetail(existing);
+      const sec = d.sections.find((s) => s.sectionId === entry.selectedSectionId);
+      if (sec) intervals.push(...extractMeetingIntervals(sec.meetings));
+    }
+    if (intervals.length > 0) {
+      locked.push({
+        courseId: existing.id,
+        subject: existing.subject,
+        courseNumber: existing.courseNumber,
+        code: `${existing.subject} ${existing.courseNumber}`,
+        intervals,
+      });
+    }
+  }
+  return locked;
+}
+
+export function findLockedConflictCodeFast(
+  lockedEntries: ReadonlyArray<LockedIntervalEntry>,
+  candidateCourse: CatalogCourse
+): string | null {
+  if (lockedEntries.length === 0) return null;
+  const candIntervals = getCoursePrimaryIntervals(candidateCourse);
+  if (candIntervals.length === 0) return null;
+
+  for (let i = 0; i < lockedEntries.length; i++) {
+    const locked = lockedEntries[i];
+    if (locked.courseId === candidateCourse.id) continue;
+    if (
+      locked.subject === candidateCourse.subject &&
+      locked.courseNumber === candidateCourse.courseNumber
+    ) {
+      continue;
+    }
+    for (let c = 0; c < candIntervals.length; c++) {
+      const ci = candIntervals[c];
+      for (let e = 0; e < locked.intervals.length; e++) {
+        const ei = locked.intervals[e];
+        if (ci.dayIndex === ei.dayIndex && ci.startMin < ei.endMin && ei.startMin < ci.endMin) {
+          return locked.code;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 export function intervalsOverlap(a: TimeInterval, b: TimeInterval): boolean {
@@ -103,12 +182,15 @@ export function getSeatSummary(
   detail?: CourseDetailData | null,
   releasedSeats: Record<string, number> = {}
 ): SeatSummary {
-  const d = detail ?? getCourseDetail(course);
+  const rawWaitlist =
+    detail !== undefined && detail !== null
+      ? detail.waitlistedCount ?? 0
+      : course.waitlistedCount ?? getCourseDetail(course).waitlistedCount ?? 0;
   const releasedExtra = releasedSeats[course.id] ?? 0;
   const openSeats = getEffectiveOpenSeats(course, releasedSeats);
   const isFull = openSeats <= 0;
   const isLowSeats = !isFull && openSeats <= 3;
-  const waitlistedCount = Math.max(0, (d.waitlistedCount ?? 0) - releasedExtra);
+  const waitlistedCount = Math.max(0, rawWaitlist - releasedExtra);
   const label = isFull
     ? waitlistedCount > 0
       ? `Full · ${waitlistedCount} on waitlist`
@@ -153,9 +235,9 @@ export function detectScheduleConflicts(
   ignoreSameCourse = true
 ): ConflictInfo[] {
   if (!schedule) return [];
-  const candDetail = getCourseDetail(candidateCourse);
-  const candIntervals: TimeInterval[] = [...extractMeetingIntervals(candDetail.primaryMeetings)];
+  const candIntervals: TimeInterval[] = [...getCoursePrimaryIntervals(candidateCourse)];
   if (candidateSectionId) {
+    const candDetail = getCourseDetail(candidateCourse);
     const sec = candDetail.sections.find((s) => s.sectionId === candidateSectionId);
     if (sec) candIntervals.push(...extractMeetingIntervals(sec.meetings));
   }
@@ -164,7 +246,7 @@ export function detectScheduleConflicts(
 
   for (const entry of schedule.classes) {
     if (entry.hidden) continue;
-    const existing = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+    const existing = getCatalogCourseById(entry.courseId);
     if (!existing) continue;
     if (entry.courseId === candidateCourse.id) continue;
     if (
@@ -175,9 +257,9 @@ export function detectScheduleConflicts(
       continue;
     }
 
-    const existingDetail = getCourseDetail(existing);
-    const existingIntervals = [...extractMeetingIntervals(existingDetail.primaryMeetings)];
+    const existingIntervals = [...getCoursePrimaryIntervals(existing)];
     if (entry.selectedSectionId) {
+      const existingDetail = getCourseDetail(existing);
       const sec = existingDetail.sections.find((s) => s.sectionId === entry.selectedSectionId);
       if (sec) existingIntervals.push(...extractMeetingIntervals(sec.meetings));
     }
@@ -225,7 +307,7 @@ export function getScheduleConflictPairs(schedule: UserSchedule | null): Conflic
   const out: ConflictInfo[] = [];
   for (const entry of schedule.classes) {
     if (entry.hidden) continue;
-    const course = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+    const course = getCatalogCourseById(entry.courseId);
     if (!course) continue;
     const found = detectScheduleConflicts(schedule, course, entry.selectedSectionId, false);
     out.push(...found);
@@ -250,7 +332,7 @@ export function computeHalfDayBusy(
   if (schedule) {
     for (const entry of schedule.classes) {
       if (entry.hidden) continue;
-      const c = CATALOG_DATA.courses.find((x) => x.id === entry.courseId);
+      const c = getCatalogCourseById(entry.courseId);
       if (!c) continue;
       if (
         extraCourse &&
@@ -260,9 +342,9 @@ export function computeHalfDayBusy(
       ) {
         continue;
       }
-      const d = getCourseDetail(c);
-      intervals.push(...extractMeetingIntervals(d.primaryMeetings));
+      intervals.push(...getCoursePrimaryIntervals(c));
       if (entry.selectedSectionId) {
+        const d = getCourseDetail(c);
         const sec = d.sections.find((s) => s.sectionId === entry.selectedSectionId);
         if (sec) intervals.push(...extractMeetingIntervals(sec.meetings));
       }
@@ -280,8 +362,7 @@ export function computeHalfDayBusy(
   }
 
   if (extraCourse) {
-    const d = getCourseDetail(extraCourse);
-    intervals.push(...extractMeetingIntervals(d.primaryMeetings));
+    intervals.push(...getCoursePrimaryIntervals(extraCourse));
   }
 
   const busy: boolean[] = [];
@@ -319,13 +400,12 @@ export function computeTradeoffLine(
   costLine: string;
 } {
   // Base week without any section of candidateCourse
-  const baseBusy = computeHalfDayBusy(schedule, null, false);
   const withoutSameBusy = schedule
     ? computeHalfDayBusy(
         {
           ...schedule,
           classes: schedule.classes.filter((e) => {
-            const c = CATALOG_DATA.courses.find((x) => x.id === e.courseId);
+            const c = getCatalogCourseById(e.courseId);
             return !(
               c &&
               c.subject === candidateCourse.subject &&
@@ -336,7 +416,7 @@ export function computeTradeoffLine(
         null,
         false
       )
-    : baseBusy;
+    : computeHalfDayBusy(null, null, false);
   const withCandBusy = computeHalfDayBusy(schedule, candidateCourse, true);
 
   const takesHalfDays: string[] = [];
@@ -392,13 +472,7 @@ export function computeAlternativeSections(
   eligible: AlternativeSectionItem[];
   excluded: AlternativeSectionItem[];
 } {
-  const sameCourseOfferings = CATALOG_DATA.courses.filter(
-    (c) =>
-      c.year === targetCourse.year &&
-      c.semester === targetCourse.semester &&
-      c.subject === targetCourse.subject &&
-      c.courseNumber === targetCourse.courseNumber
-  );
+  const sameCourseOfferings = getSiblingCourses(targetCourse);
 
   const sisInfo = getSisWindow(`${targetCourse.semester} ${targetCourse.year}`);
 
@@ -476,7 +550,7 @@ export function computeScheduleDiff(
   const rightIds = new Set((right?.classes ?? []).filter((c) => !c.hidden).map((c) => c.courseId));
 
   const formatId = (id: string) => {
-    const c = CATALOG_DATA.courses.find((x) => x.id === id);
+    const c = getCatalogCourseById(id);
     return c ? `${c.subject} ${c.courseNumber} #${c.number}` : id;
   };
 
@@ -487,13 +561,20 @@ export function computeScheduleDiff(
     .filter((id) => !leftIds.has(id))
     .map(formatId);
 
+  const leftFreeHalfDays: string[] = [];
+  const rightFreeHalfDays: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    if (!leftBusy[i]) leftFreeHalfDays.push(halfDayLabel(i));
+    if (!rightBusy[i]) rightFreeHalfDays.push(halfDayLabel(i));
+  }
+
   return {
     leftOnlyLabels,
     rightOnlyLabels,
     freesInLeft,
     freesInRight,
-    leftFreeHalfDays: computeFreeHalfDays(left),
-    rightFreeHalfDays: computeFreeHalfDays(right),
+    leftFreeHalfDays,
+    rightFreeHalfDays,
     leftConflictCount: getScheduleConflictPairs(left).length,
     rightConflictCount: getScheduleConflictPairs(right).length,
   };

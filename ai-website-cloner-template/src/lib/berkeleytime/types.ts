@@ -31,6 +31,9 @@ export interface CatalogCourse {
   level: string;
   requirements: string[];
   meetings: MeetingSlot[];
+  ccn?: string | null;
+  waitlistedCount?: number;
+  maxWaitlist?: number;
 }
 
 export interface ReservedSeatGroup {

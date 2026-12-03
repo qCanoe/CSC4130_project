@@ -1,5 +1,5 @@
-import rawAnalytics from "./analytics-data.json";
-import { GRADE_LETTERS, getLetterGrade } from "./utils";
+import rawAnalytics from "./analytics-grades.json";
+import { GRADE_LETTERS, buildCourseUrl, getLetterGrade } from "./format-utils";
 
 export const SERIES_COLORS = [
   "#4EA6FA",
@@ -49,7 +49,7 @@ export interface AnalyticsCourse {
   allTimeAverage: number | null;
   allTimeDistribution: Array<{ letter: string; count: number }>;
   offerings: AnalyticsOffering[];
-  realHistories: Record<string, AnalyticsRealHistory>;
+  realHistories?: Record<string, AnalyticsRealHistory>;
 }
 
 const FALLBACK_INSTRUCTORS: Record<string, string[]> = {
@@ -84,8 +84,12 @@ function hashString(str: string): number {
 
 const RAW_COURSES = (rawAnalytics as { courses: AnalyticsCourse[] }).courses;
 
-// Hydrate offerings so every course has instructors for every semester
+// Hydrate offerings only when missing instructors (already populated in generated dataset)
 export const ANALYTICS_COURSES: AnalyticsCourse[] = RAW_COURSES.map((course) => {
+  const needsFallback = course.offerings.some(
+    (off) => !off.instructors || off.instructors.length === 0
+  );
+  if (!needsFallback) return course;
   const pool = FALLBACK_INSTRUCTORS[course.code] ?? GENERIC_INSTRUCTORS;
   const offerings = course.offerings.map((off, idx) => {
     if (off.instructors && off.instructors.length > 0) return off;
@@ -102,16 +106,67 @@ export const ANALYTICS_COURSES: AnalyticsCourse[] = RAW_COURSES.map((course) => 
   };
 });
 
+// Precomputed O(1) lookup maps for analytics courses
+const ANALYTICS_BY_CODE = new Map<string, AnalyticsCourse>();
+const ANALYTICS_BY_COMPACT = new Map<string, AnalyticsCourse>();
+const ANALYTICS_BY_ID = new Map<string, AnalyticsCourse>();
+const ANALYTICS_BY_DEPT_NUM = new Map<string, AnalyticsCourse>();
+
+for (let i = 0; i < ANALYTICS_COURSES.length; i++) {
+  const c = ANALYTICS_COURSES[i];
+  const codeLower = c.code.toLowerCase();
+  const compactLower = `${c.subject}${c.courseNumber}`.toLowerCase();
+  ANALYTICS_BY_CODE.set(codeLower, c);
+  ANALYTICS_BY_COMPACT.set(compactLower, c);
+  ANALYTICS_BY_ID.set(c.courseId, c);
+  ANALYTICS_BY_DEPT_NUM.set(`${c.subject.toUpperCase()}|${c.courseId}`, c);
+  ANALYTICS_BY_DEPT_NUM.set(`${c.subject.toUpperCase()}|${c.courseNumber.toUpperCase()}`, c);
+}
+
+// Lazily loaded enrollment histories (~260 KB) — only fetched on /enrollment
+type HistoriesMap = Record<string, Record<string, AnalyticsRealHistory>>;
+let loadedHistories: HistoriesMap | null = null;
+let historiesPromise: Promise<HistoriesMap> | null = null;
+
+export function loadAnalyticsHistories(): Promise<HistoriesMap> {
+  if (loadedHistories) return Promise.resolve(loadedHistories);
+  if (!historiesPromise) {
+    historiesPromise = import("./analytics-histories.json").then((mod) => {
+      loadedHistories = (mod.default ?? mod) as HistoriesMap;
+      return loadedHistories;
+    });
+  }
+  return historiesPromise;
+}
+
+export function isAnalyticsHistoriesLoaded(): boolean {
+  return loadedHistories !== null;
+}
+
+export function buildCatalogUrlForAnalyticsCourse(course: AnalyticsCourse): string {
+  const preferred =
+    course.offerings.find((o) => o.year === 2026 && o.semester === "Fall") ??
+    course.offerings[0];
+  if (!preferred) return "/catalog";
+  return buildCourseUrl({
+    year: preferred.year,
+    semester: preferred.semester,
+    subject: course.subject,
+    courseNumber: course.courseNumber,
+    number: preferred.sectionNumber,
+    sessionId: preferred.sessionId,
+  });
+}
+
 export function findAnalyticsCourse(query: string): AnalyticsCourse | null {
-  const normalized = query.trim().toLowerCase();
-  if (!normalized) return null;
+  const trimmed = query.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.toLowerCase();
   return (
-    ANALYTICS_COURSES.find(
-      (c) =>
-        c.code.toLowerCase() === normalized ||
-        `${c.subject}${c.courseNumber}`.toLowerCase() === normalized.replace(/\s+/g, "") ||
-        c.courseId === query.trim()
-    ) ?? null
+    ANALYTICS_BY_CODE.get(normalized) ??
+    ANALYTICS_BY_COMPACT.get(normalized.replace(/\s+/g, "")) ??
+    ANALYTICS_BY_ID.get(trimmed) ??
+    null
   );
 }
 
@@ -119,15 +174,8 @@ export function findAnalyticsCourseByDeptAndId(
   subject: string,
   idOrNumber: string
 ): AnalyticsCourse | null {
-  const subj = subject.trim().toUpperCase();
-  const target = idOrNumber.trim().toUpperCase();
-  return (
-    ANALYTICS_COURSES.find(
-      (c) =>
-        c.subject.toUpperCase() === subj &&
-        (c.courseId === target || c.courseNumber.toUpperCase() === target)
-    ) ?? null
-  );
+  const key = `${subject.trim().toUpperCase()}|${idOrNumber.trim().toUpperCase()}`;
+  return ANALYTICS_BY_DEPT_NUM.get(key) ?? null;
 }
 
 export function getCourseInstructors(
@@ -402,7 +450,7 @@ export function getEnrollmentHistoryForTerm(
   history: AnalyticsEnrollmentPoint[];
 } {
   const semKey = `${semester} ${year}`;
-  const real = course.realHistories[semKey];
+  const real = course.realHistories?.[semKey] ?? loadedHistories?.[course.code]?.[semKey];
   if (real && real.history.length >= 2) {
     return real;
   }

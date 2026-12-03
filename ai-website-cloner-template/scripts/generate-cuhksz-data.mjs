@@ -2615,8 +2615,66 @@ function buildDatasets() {
     "utf8"
   );
 
+  // Split compact runtime datasets so routes only bundle the slices they actually need
+  const indexedCourses = courses.map((course) => {
+    const det = details[course.id];
+    const enrichedMeetings =
+      det?.primaryMeetings && det.primaryMeetings.length > 0
+        ? det.primaryMeetings
+        : course.meetings;
+    return {
+      ...course,
+      meetings: enrichedMeetings,
+      ccn: det?.ccn ?? null,
+      waitlistedCount: det?.waitlistedCount ?? 0,
+      maxWaitlist: det?.maxWaitlist ?? 0,
+    };
+  });
+
+  const catalogIndex = {
+    departments: DEPARTMENTS,
+    semesters: SEMESTERS,
+    requirementsList: REQUIREMENTS_LIST,
+    levelsList: LEVELS_LIST,
+    totals: catalogDataset.totals,
+    courses: indexedCourses,
+  };
+
+  const analyticsGrades = {
+    courses: analyticsCourses.map((c) => {
+      const { realHistories: _ignored, ...rest } = c;
+      void _ignored;
+      return rest;
+    }),
+  };
+
+  const analyticsHistories = Object.fromEntries(
+    analyticsCourses.map((c) => [c.code, c.realHistories])
+  );
+
+  fs.writeFileSync(
+    path.join(OUT_DIR, "catalog-index.json"),
+    JSON.stringify(catalogIndex),
+    "utf8"
+  );
+  fs.writeFileSync(
+    path.join(OUT_DIR, "catalog-details.json"),
+    JSON.stringify(details),
+    "utf8"
+  );
+  fs.writeFileSync(
+    path.join(OUT_DIR, "analytics-grades.json"),
+    JSON.stringify(analyticsGrades),
+    "utf8"
+  );
+  fs.writeFileSync(
+    path.join(OUT_DIR, "analytics-histories.json"),
+    JSON.stringify(analyticsHistories),
+    "utf8"
+  );
+
   console.log(
-    `Generated CUHK-SZ datasets: ${courses.length} catalog offerings (${fallCount} Fall 2026, ${springCount} Spring 2027, ${summerCount} Summer 2026), ${Object.keys(details).length} details, ${analyticsCourses.length} analytics courses.`
+    `Generated CUHK-SZ datasets: ${courses.length} catalog offerings (${fallCount} Fall 2026, ${springCount} Spring 2027, ${summerCount} Summer 2026), ${Object.keys(details).length} details, ${analyticsCourses.length} analytics courses (+ split runtime JSONs).`
   );
 }
 

@@ -1,7 +1,29 @@
 "use client";
 
-import { CATALOG_DATA, getCourseDetail } from "./utils";
+import {
+  CATALOG_INDEX,
+  getCatalogCourseById,
+  getCourseDetail,
+} from "./catalog-store";
 import { getSisWindow } from "./plan-logic";
+import {
+  HISTORY_STORAGE_KEY,
+  PREVIEW_TIP_SEEN_KEY,
+  RELEASED_SEATS_KEY,
+  SCHEDULES_STORAGE_KEY,
+  SYNC_EVENT,
+  loadSignedIn,
+  resetAllDemoData,
+  saveSignedIn,
+  subscribeScheduleSync,
+} from "./shell-storage";
+
+export {
+  loadSignedIn,
+  saveSignedIn,
+  resetAllDemoData,
+  subscribeScheduleSync,
+};
 
 export type ScheduleColor =
   | "gray"
@@ -29,8 +51,19 @@ export const SCHEDULE_COLORS: ReadonlyArray<{
   { id: "pink", label: "Pink", bg: "#ec4899", dot: "#ec4899" },
 ];
 
+const SCHEDULE_COLOR_HEX: Record<ScheduleColor, string> = {
+  gray: "#71717a",
+  blue: "#3b82f6",
+  purple: "#8b5cf6",
+  green: "#10b981",
+  orange: "#f97316",
+  red: "#ef4444",
+  cyan: "#06b6d4",
+  pink: "#ec4899",
+};
+
 export function getScheduleColorHex(color: ScheduleColor): string {
-  return SCHEDULE_COLORS.find((c) => c.id === color)?.bg ?? "#3b82f6";
+  return SCHEDULE_COLOR_HEX[color] ?? "#3b82f6";
 }
 
 export interface ScheduledClassEntry {
@@ -70,23 +103,48 @@ export interface ScheduleHistorySnapshot {
   schedules: UserSchedule[];
 }
 
-const SCHEDULES_STORAGE_KEY = "pp-schedules-v1";
-const HISTORY_STORAGE_KEY = "pp-history-v1";
-const RELEASED_SEATS_KEY = "pp-released-seats-v1";
-const PREVIEW_TIP_SEEN_KEY = "pp-preview-tip-seen-v1";
-const AUTH_STORAGE_KEY = "pp-demo-auth";
-const SYNC_EVENT = "pp-schedules-updated";
+// In-memory localStorage cache invalidated on local writes and cross-tab/sync events
+let cachedSchedules: UserSchedule[] | null = null;
+let cachedHistory: ScheduleHistorySnapshot[] | null = null;
+let cachedReleasedSeats: Record<string, number> | null = null;
+let cacheListenersAttached = false;
 
-export function getBaseClassesForTerm(semester: string): ScheduledClassEntry[] {
-  const findId = (subj: string, num: string, sec = "A", sem = "Fall", yr = 2026) =>
-    CATALOG_DATA.courses.find(
+function invalidateScheduleCaches() {
+  cachedSchedules = null;
+  cachedHistory = null;
+  cachedReleasedSeats = null;
+}
+
+function ensureScheduleCacheSync() {
+  if (cacheListenersAttached || typeof window === "undefined") return;
+  cacheListenersAttached = true;
+  window.addEventListener("storage", invalidateScheduleCaches);
+  window.addEventListener(SYNC_EVENT, invalidateScheduleCaches);
+}
+
+function findCatalogId(
+  subj: string,
+  num: string,
+  sec = "A",
+  sem = "Fall",
+  yr = 2026
+): string | null {
+  const directId = `${yr}-${sem}-${subj}-${num}-${sec}-1`;
+  if (getCatalogCourseById(directId)) return directId;
+  return (
+    CATALOG_INDEX.courses.find(
       (c) =>
         c.subject === subj &&
         c.courseNumber === num &&
         c.number === sec &&
         c.semester === sem &&
         c.year === yr
-    )?.id ?? null;
+    )?.id ?? null
+  );
+}
+
+export function getBaseClassesForTerm(semester: string): ScheduledClassEntry[] {
+  const findId = findCatalogId;
 
   if (semester === "Spring 2027") {
     const spCsc3180 = findId("CSC", "3180", "A", "Spring", 2027);
@@ -116,15 +174,7 @@ export function getBaseClassesForTerm(semester: string): ScheduledClassEntry[] {
 }
 
 export function createDefaultSchedules(): UserSchedule[] {
-  const findId = (subj: string, num: string, sec = "A", sem = "Fall", yr = 2026) =>
-    CATALOG_DATA.courses.find(
-      (c) =>
-        c.subject === subj &&
-        c.courseNumber === num &&
-        c.number === sec &&
-        c.semester === sem &&
-        c.year === yr
-    )?.id ?? null;
+  const findId = findCatalogId;
 
   // 5 base classes aligned with CSC4130-Team4-Final/app/src/data/catalog.ts
   const csc4130 = findId("CSC", "4130", "A");
@@ -200,26 +250,36 @@ export function createDefaultSchedules(): UserSchedule[] {
 
 export function loadSchedules(): UserSchedule[] {
   if (typeof window === "undefined") return createDefaultSchedules();
+  ensureScheduleCacheSync();
+  if (cachedSchedules) return cachedSchedules;
   try {
     const raw = window.localStorage.getItem(SCHEDULES_STORAGE_KEY);
     if (!raw) {
       const defaults = createDefaultSchedules();
       window.localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(defaults));
+      cachedSchedules = defaults;
       return defaults;
     }
     const parsed = JSON.parse(raw) as UserSchedule[];
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      cachedSchedules = parsed;
+      return parsed;
+    }
   } catch {
     // ignore storage errors
   }
-  return createDefaultSchedules();
+  const defaults = createDefaultSchedules();
+  cachedSchedules = defaults;
+  return defaults;
 }
 
 export function saveSchedules(schedules: UserSchedule[]): void {
   if (typeof window === "undefined") return;
+  ensureScheduleCacheSync();
   try {
     window.localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(schedules));
     window.dispatchEvent(new Event(SYNC_EVENT));
+    cachedSchedules = schedules;
   } catch {
     // ignore
   }
@@ -232,11 +292,17 @@ export function getActiveSchedule(schedules?: UserSchedule[]): UserSchedule | nu
 
 export function loadHistoryStack(): ScheduleHistorySnapshot[] {
   if (typeof window === "undefined") return [];
+  ensureScheduleCacheSync();
+  if (cachedHistory) return cachedHistory;
   try {
     const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) {
+      cachedHistory = [];
+      return [];
+    }
     const parsed = JSON.parse(raw) as ScheduleHistorySnapshot[];
-    return Array.isArray(parsed) ? parsed : [];
+    cachedHistory = Array.isArray(parsed) ? parsed : [];
+    return cachedHistory;
   } catch {
     return [];
   }
@@ -244,17 +310,22 @@ export function loadHistoryStack(): ScheduleHistorySnapshot[] {
 
 export function pushScheduleHistory(label: string, previousSchedules: UserSchedule[]): void {
   if (typeof window === "undefined") return;
+  ensureScheduleCacheSync();
   try {
     const stack = loadHistoryStack();
     const snapshot: ScheduleHistorySnapshot = {
       id: `hist-${Date.now()}`,
       label,
       timestamp: new Date().toISOString(),
-      schedules: JSON.parse(JSON.stringify(previousSchedules)) as UserSchedule[],
+      schedules:
+        typeof structuredClone === "function"
+          ? structuredClone(previousSchedules)
+          : (JSON.parse(JSON.stringify(previousSchedules)) as UserSchedule[]),
     };
     const next = [snapshot, ...stack].slice(0, 12);
     window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event(SYNC_EVENT));
+    cachedHistory = next;
   } catch {
     // ignore
   }
@@ -262,11 +333,13 @@ export function pushScheduleHistory(label: string, previousSchedules: UserSchedu
 
 export function popScheduleHistory(): ScheduleHistorySnapshot | null {
   if (typeof window === "undefined") return null;
+  ensureScheduleCacheSync();
   try {
     const stack = loadHistoryStack();
     if (stack.length === 0) return null;
     const [latest, ...rest] = stack;
     window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(rest));
+    cachedHistory = rest;
     saveSchedules(latest.schedules);
     return latest;
   } catch {
@@ -276,11 +349,17 @@ export function popScheduleHistory(): ScheduleHistorySnapshot | null {
 
 export function loadReleasedSeats(): Record<string, number> {
   if (typeof window === "undefined") return {};
+  ensureScheduleCacheSync();
+  if (cachedReleasedSeats) return cachedReleasedSeats;
   try {
     const raw = window.localStorage.getItem(RELEASED_SEATS_KEY);
-    if (!raw) return {};
+    if (!raw) {
+      cachedReleasedSeats = {};
+      return {};
+    }
     const parsed = JSON.parse(raw) as Record<string, number>;
-    return parsed && typeof parsed === "object" ? parsed : {};
+    cachedReleasedSeats = parsed && typeof parsed === "object" ? parsed : {};
+    return cachedReleasedSeats;
   } catch {
     return {};
   }
@@ -290,9 +369,11 @@ export function releaseOneSeat(courseId: string): Record<string, number> {
   const current = loadReleasedSeats();
   const next = { ...current, [courseId]: (current[courseId] ?? 0) + 1 };
   if (typeof window !== "undefined") {
+    ensureScheduleCacheSync();
     try {
       window.localStorage.setItem(RELEASED_SEATS_KEY, JSON.stringify(next));
       window.dispatchEvent(new Event(SYNC_EVENT));
+      cachedReleasedSeats = next;
     } catch {
       // ignore
     }
@@ -310,9 +391,11 @@ export function unreleaseOneSeat(courseId: string): Record<string, number> {
     next[courseId] = prev - 1;
   }
   if (typeof window !== "undefined") {
+    ensureScheduleCacheSync();
     try {
       window.localStorage.setItem(RELEASED_SEATS_KEY, JSON.stringify(next));
       window.dispatchEvent(new Event(SYNC_EVENT));
+      cachedReleasedSeats = next;
     } catch {
       // ignore
     }
@@ -342,64 +425,12 @@ export function savePreviewTipSeen(seen: boolean): void {
   }
 }
 
-export function loadSignedIn(): boolean {
-  if (typeof window === "undefined") return true;
-  try {
-    const stored = window.localStorage.getItem(AUTH_STORAGE_KEY);
-    // Default signed-in for zero-friction reviewer access unless explicitly signed out ("0")
-    if (stored === null) return true;
-    return stored === "1";
-  } catch {
-    return true;
-  }
-}
-
-export function saveSignedIn(signedIn: boolean): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(AUTH_STORAGE_KEY, signedIn ? "1" : "0");
-    window.dispatchEvent(new Event(SYNC_EVENT));
-  } catch {
-    // ignore
-  }
-}
-
-export function resetAllDemoData(): void {
-  if (typeof window === "undefined") return;
-  try {
-    const defaults = createDefaultSchedules();
-    window.localStorage.setItem(SCHEDULES_STORAGE_KEY, JSON.stringify(defaults));
-    window.localStorage.removeItem(HISTORY_STORAGE_KEY);
-    window.localStorage.removeItem(RELEASED_SEATS_KEY);
-    window.localStorage.removeItem(PREVIEW_TIP_SEEN_KEY);
-    window.localStorage.removeItem("pp-gradtrak-v1");
-    window.localStorage.removeItem("pp-bookmarks");
-    window.localStorage.removeItem("pp-alerts");
-    window.localStorage.setItem(AUTH_STORAGE_KEY, "1");
-    window.dispatchEvent(new Event(SYNC_EVENT));
-    window.dispatchEvent(new CustomEvent("pp-bookmarks-updated"));
-    window.dispatchEvent(new CustomEvent("pp-alerts-updated"));
-  } catch {
-    // ignore
-  }
-}
-
-export function subscribeScheduleSync(listener: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
-  window.addEventListener(SYNC_EVENT, listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    window.removeEventListener(SYNC_EVENT, listener);
-    window.removeEventListener("storage", listener);
-  };
-}
-
 export function toggleCourseInPrimarySchedule(courseId: string): {
   added: boolean;
   scheduleName: string;
 } {
   const schedules = loadSchedules();
-  const course = CATALOG_DATA.courses.find((c) => c.id === courseId);
+  const course = getCatalogCourseById(courseId);
   const targetTerm = course ? `${course.semester} ${course.year}` : "Fall 2026";
 
   let target =
@@ -468,12 +499,12 @@ export function buildCalendarBlocks(schedule: UserSchedule): CalendarRenderBlock
   const blocks: CalendarRenderBlock[] = [];
 
   for (const entry of schedule.classes) {
-    const course = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+    const course = getCatalogCourseById(entry.courseId);
     if (!course) continue;
-    const detail = getCourseDetail(course);
+    const primaryMeetings = course.meetings;
 
-    // Primary lecture meetings
-    detail.primaryMeetings.forEach((m, mIdx) => {
+    // Primary lecture meetings (already include location in catalog-index.json)
+    primaryMeetings.forEach((m, mIdx) => {
       const sMin = parseTimeToMinutes(m.startTime);
       const eMin = parseTimeToMinutes(m.endTime);
       if (sMin === null || eMin === null || eMin <= sMin) return;
@@ -495,8 +526,9 @@ export function buildCalendarBlocks(schedule: UserSchedule): CalendarRenderBlock
       });
     });
 
-    // Selected tutorial / lab section
+    // Selected tutorial / lab section (only inspect full detail when a section is chosen)
     if (entry.selectedSectionId) {
+      const detail = getCourseDetail(course);
       const sec = detail.sections.find((s) => s.sectionId === entry.selectedSectionId);
       if (sec) {
         sec.meetings.forEach((m, mIdx) => {
@@ -552,7 +584,7 @@ export function getScheduleUnits(schedule: UserSchedule): number {
   let total = 0;
   for (const entry of schedule.classes) {
     if (entry.hidden) continue;
-    const course = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+    const course = getCatalogCourseById(entry.courseId);
     if (course) total += course.unitsMax || course.unitsMin;
   }
   return total;
