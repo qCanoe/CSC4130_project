@@ -29,13 +29,13 @@ import {
   BookmarkIcon,
   CalendarPlusIcon,
   HashIcon,
-  LockIcon,
   PersonIcon,
   ShareSquareIcon,
   VideoCameraIcon,
 } from "./icons";
 import { HoverTooltip } from "./HoverTooltip";
 import { LocationHoverCard } from "./LocationHoverCard";
+import { CourseRatingsPanel } from "./CourseRatingsPanel";
 
 const GradeChart = dynamic(
   () => import("./GradeChart").then((m) => m.GradeChart),
@@ -319,7 +319,7 @@ interface CourseDetailProps {
   onToggleNotify: () => void;
   onToggleSchedule: () => void;
   onCopyLink: () => void;
-  onRequireSignIn: (reason: string) => void;
+  onRequireSignIn?: (reason: string) => void;
   onSuggestEdit: () => void;
 }
 
@@ -336,7 +336,6 @@ export const CourseDetail = memo(function CourseDetail({
   onToggleNotify,
   onToggleSchedule,
   onCopyLink,
-  onRequireSignIn,
   onSuggestEdit,
 }: CourseDetailProps) {
   const [sectionGroup, setSectionGroup] = useState<string>("");
@@ -597,12 +596,11 @@ export const CourseDetail = memo(function CourseDetail({
   const tabs: ReadonlyArray<{
     id: DetailTab;
     label: string;
-    locked?: boolean;
     count?: number;
   }> = [
     { id: "overview", label: "Overview" },
     { id: "sections", label: "Sections" },
-    { id: "ratings", label: "Ratings", locked: true, count: ratingsCount },
+    { id: "ratings", label: "Ratings", count: ratingsCount },
     { id: "grades", label: "Grades" },
     { id: "enrollment", label: "Enrollment" },
   ];
@@ -878,7 +876,7 @@ export const CourseDetail = memo(function CourseDetail({
 
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
-            const tabButton = (
+            return (
               <button
                 key={tab.id}
                 ref={(el) => {
@@ -888,24 +886,13 @@ export const CourseDetail = memo(function CourseDetail({
                 role="tab"
                 aria-selected={isActive}
                 onMouseEnter={() => handleTabHover(tab.id)}
-                onClick={() => {
-                  if (tab.locked) {
-                    onRequireSignIn(
-                      "Student ratings and peer reviews are simulated in this CUHK-SZ PlanPlayground prototype. Use Grades and Enrollment tabs for historical metrics."
-                    );
-                  } else {
-                    onChangeTab(tab.id);
-                  }
-                }}
+                onClick={() => onChangeTab(tab.id)}
                 className={`relative z-[1] inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[6px] px-2.5 text-[14px] font-medium transition-colors duration-150 cursor-pointer ${
                   isActive
                     ? "text-[var(--heading-color)]"
                     : "text-[var(--paragraph-color)] hover:text-[var(--heading-color)]"
                 }`}
               >
-                {tab.locked && (
-                  <LockIcon size={13} className="text-[var(--paragraph-color)]" />
-                )}
                 <span>{tab.label}</span>
                 {typeof tab.count === "number" && tab.count > 0 && (
                   <span className="ml-0.5 rounded-[4px] bg-[var(--blue-500)] px-1.5 py-[2px] text-[11px] font-semibold leading-none text-white tabular-nums">
@@ -914,22 +901,6 @@ export const CourseDetail = memo(function CourseDetail({
                 )}
               </button>
             );
-
-            if (tab.locked) {
-              return (
-                <HoverTooltip
-                  key={tab.id}
-                  title="Locked Content"
-                  align="center"
-                  openDelay={220}
-                  content="Log in to view ratings from other students."
-                >
-                  {tabButton}
-                </HoverTooltip>
-              );
-            }
-
-            return tabButton;
           })}
 
           {/* Sliding Active Blue Bar Indicator (GPU compositor-only translate3d + scaleX) */}
@@ -1202,6 +1173,12 @@ export const CourseDetail = memo(function CourseDetail({
                   </div>
                 </>
               )}
+            </div>
+          )}
+
+          {activeTab === "ratings" && (
+            <div className={courseAnimClass}>
+              <CourseRatingsPanel course={course} detail={detail} />
             </div>
           )}
 

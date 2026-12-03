@@ -473,9 +473,6 @@ export function CatalogWorkspace({
     }
 
     setSelectedCourseId(course.id);
-    if (activeTabRef.current === "ratings") {
-      setActiveTab("overview");
-    }
     if (layoutModeRef.current === "compact") {
       setCompactDrawerOpen(false);
       setFiltersExpanded(false);
