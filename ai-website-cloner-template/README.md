@@ -1,164 +1,98 @@
-<div align="center">
+# PlanPlayground (CUHK-SZ) — Final Application
 
-# AI Website Cloner Template
+**CSC4130 Human-Machine Interaction · Undergraduate Team 4 · Final Project**
 
-### Clone any website with one command
-
-Give your AI coding agent a URL and watch it recreate the website as a clean Next.js app.
-
-**Best results with [Claude Code](https://docs.anthropic.com/en/docs/claude-code) + Opus 5.5. Also supports Codex, Cursor, and OpenCode.**
-
-[![Use this template](https://img.shields.io/badge/Use_this_template-Create_your_copy-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/JCodesMore/ai-website-cloner-template/generate) [![Discord](https://img.shields.io/badge/Join_the_community-Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/hrTSX5yTpB)
-
-[Quick Start](#quick-start) · [Watch Demo](#demo) · [Supported Platforms](#supported-platforms)
-
-<a href="https://github.com/JCodesMore/ai-website-cloner-template/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a> <a href="https://github.com/JCodesMore/ai-website-cloner-template"><img src="https://img.shields.io/github/stars/JCodesMore/ai-website-cloner-template?style=flat" alt="Stars" /></a> <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/JCodesMore/ai-website-cloner-template/badges/token-badge.json" alt="tokens" />
-
-  <a href="https://trendshift.io/repositories/24302?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-24302" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/24302" alt="JCodesMore%2Fai-website-cloner-template | Trendshift" width="250" height="55" /></a> <a href="https://www.star-history.com/jcodesmore/ai-website-cloner-template/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=JCodesMore/ai-website-cloner-template&amp;theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=JCodesMore/ai-website-cloner-template" /><img alt="Star History Global Rank" src="https://api.star-history.com/badge?repo=JCodesMore/ai-website-cloner-template" width="216" height="55" /></picture></a>
-
-<br />
-<sub><strong>SPONSORED BY</strong></sub>
-<br /><br />
-<a href="https://www.swiftproxy.net/?ref=JCodesMore"><img src="docs/assets/sponsors/swiftproxy-banner.webp" alt="Swiftproxy residential proxies for inspecting websites from 195+ locations" width="680" /></a>
-<br />
-<sub>Inspect and compare websites from any region with rotating or static residential IPs in 195+ locations, over HTTP(S) and SOCKS5. Free testing, plus 10% off with code <code>PROXY90</code>. <a href="https://www.swiftproxy.net/?ref=JCodesMore">Try&nbsp;Swiftproxy&nbsp;→</a></sub>
-
-</div>
+PlanPlayground is a desktop web application that helps CUHK-SZ undergraduates **discover courses, preview sections on their real weekly timetable, resolve overlaps with locked compulsory classes, compare schedules side by side, track 4-year graduation progress, and hand off their final selection to CUHK-SZ SIS**. PlanPlayground is strictly a planning tool and never submits real SIS registrations.
 
 ---
 
-## Demo
+## 1. Access and Setup
 
-[![Watch the demo](docs/design-references/comparison.png)](https://youtu.be/O669pVZ_qr0)
+### Prerequisites
+- [Node.js](https://nodejs.org/) 20+ (tested on Node.js 24) and npm.
 
-> Click the image above to watch the full demo on YouTube.
-
-## Quick Start
-
-### 1. Set up your project
-
-**Recommended: ask your agent.** Paste this into Codex, Claude Code, or your coding agent:
-
-```text
-Set up https://github.com/JCodesMore/ai-website-cloner-template
-as a standalone project in a new folder on my computer.
-Ask me where to put it. Clone the repository, remove its origin remote,
-install dependencies, and run npm run check. Leave it ready for me
-to clone a website.
-```
-
-**Or create your own GitHub repository:**
-
-[![Use this template](https://img.shields.io/badge/Use_this_template-Create_your_copy-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/JCodesMore/ai-website-cloner-template/generate)
-
-Give it a name and click **Create repository**. Then give your agent the new repository's link and ask it to clone it onto your computer, install dependencies, and run `npm run check`.
-
-### 2. Clone a website
-
-Open the project in your agent with browser access enabled. In Claude Code or Cursor, run:
-
-```text
-/clone-website https://example.com
-```
-
-Replace the URL with the website you want to recreate. Once it's built, ask your agent for any changes you want.
-
-## Supported Platforms
-
-| Agent                                                         | Status                     |
-| ------------------------------------------------------------- | -------------------------- |
-| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | **Recommended** — Opus 5.5 |
-| [Codex CLI](https://github.com/openai/codex)                  | Supported                  |
-| [OpenCode](https://opencode.ai/)                              | Supported                  |
-| [Cursor](https://cursor.com/)                                 | Supported                  |
-
-## Prerequisites
-
-- [Node.js](https://nodejs.org/) 24+
-- An AI coding agent (see [Supported Platforms](#supported-platforms))
-
-## Tech Stack
-
-- **Next.js 16** — App Router, React 19, TypeScript strict
-- **shadcn/ui** — Base UI primitives + Tailwind CSS v4
-- **Tailwind CSS v4** — oklch design tokens
-- **Lucide React** — default icons (replaced by extracted SVGs during cloning)
-
-## How It Works
-
-The `/clone-website` skill follows four steps:
-
-1. **Map** — map source URLs to local routes and preserve existing work.
-2. **Observe** — inspect desktop/mobile pages, extract real assets and fonts, and exercise alternate states.
-3. **Build** — implement editable components and working interactions; delegate independent sections when useful.
-4. **Compare** — review source and local pages at matched sizes/states, repair visible differences, and run the production check.
-
-Framer pages and animated sites have focused inspection guidance for responsive variants, media, sticky scenes, and scroll/time-driven motion. Direct HTTP or asset tools handle extraction where practical; browser comparisons establish appearance and behavior. Deliverables include route mappings, run instructions, comparison screenshots, and any remaining gaps.
-
-## Use Cases
-
-- **Platform migration** — rebuild a site you own from WordPress/Webflow/Squarespace into a modern Next.js codebase
-- **Lost source code** — your site is live but the repo is gone, the developer left, or the stack is legacy. Get the code back in a modern format
-- **Learning** — deconstruct how production sites achieve specific layouts, animations, and responsive behavior by working with real code
-
-## Not Intended For
-
-- **Phishing or impersonation** — this project must not be used for deceptive purposes, impersonation, or any activity that breaks the law.
-- **Passing off someone's design as your own** — logos, brand assets, and original copy belong to their owners.
-- **Violating terms of service** — some sites explicitly prohibit scraping or reproduction. Check first.
-
-## Project Structure
-
-```
-src/
-  app/              # Next.js routes
-  components/       # React components
-    ui/             # shadcn/ui primitives
-    sites/<site>/   # Source-specific components and extracted SVGs
-  lib/utils.ts      # cn() utility
-  types/            # TypeScript interfaces
-  hooks/            # Custom React hooks
-public/
-  sites/<site>/     # Source-specific images, fonts, videos, and other assets
-docs/
-  research/<site>/  # Page brief, asset map, and inspection evidence
-  design-references/ # Screenshots
-.agents/skills/
-  clone-website/    # Canonical skill and inspection reference
-.claude/commands/
-  clone-website.md  # Thin Claude Code bridge
-AGENTS.md           # Agent instructions (single source of truth)
-CLAUDE.md           # Claude Code config (imports AGENTS.md)
-```
-
-## Commands
-
+### Run Locally from Source
 ```bash
-npm run dev    # Start dev server
-npm run build  # Production build
-npm run lint   # ESLint check
-npm run typecheck # TypeScript check
-npm run check  # Run lint + typecheck + build
+npm install
+npm run dev
 ```
+Open [http://localhost:3000](http://localhost:3000) in a desktop browser (Chrome, Edge, or Safari). No external login or backend service is required; the demo session starts signed in as a CUHK-SZ undergraduate (`Fall 2026`).
 
-### If using docker
+### Useful Scripts
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start Next.js development server on `http://localhost:3000` |
+| `npm run build` | Build production bundle |
+| `npm run start` | Serve production build locally |
+| `npm test` | Run data-alignment and scheduling-conflict unit tests |
+| `npm run check` | Run ESLint, TypeScript strict check, unit tests, and production build |
+| `npm run generate:data` | Deterministically regenerate `catalog-data.json` and `analytics-data.json` |
 
-```bash
-docker compose up app --build # build and run the app
-docker compose up dev --build # run the app in dev mode on port 3001
-```
+### Resetting Sample Data
+Saved schedules, history, bookmarks, alerts, and GradTrak progress persist in `localStorage` (`pp-*` keys). To restore the clean Fall 2026 starting state at any time, click **?** (or press `?`) in the top navigation bar and choose **Reset sample data** (also available under the **CUHK-SZ** account menu).
 
-## Agent Support
+---
 
-The project keeps one portable Agent Skill at `.agents/skills/clone-website/`. Codex, Cursor, and OpenCode read it directly. Claude Code uses the small command bridge at `.claude/commands/clone-website.md` so `/clone-website` and its arguments continue to work without exposing a duplicate skill to the other agents.
+## 2. Target Device
 
-## Star History
+- **Primary platform:** Desktop or laptop web browser (current Chrome, Edge, or Safari).
+- **Recommended viewport:** Designed for `1440 × 900`, responsive down to `1280 px` width (with compact drawer fallback on narrower viewports).
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JCodesMore/ai-website-cloner-template/charts/star-history-dark.svg" />
-  <img alt="Star History Chart" src="https://raw.githubusercontent.com/JCodesMore/ai-website-cloner-template/charts/star-history.svg" />
-</picture>
+---
 
-## License
+## 3. Context of Use
 
-MIT
+- **Target users:** CUHK-SZ undergraduates who have fixed/compulsory classes that cannot move and need to fit elective or required sections around them before their SIS registration window opens.
+- **When & where:** On a laptop prior to Phase 1 / General Round / Add-Drop registration windows, typically once or twice per semester.
+- **What users can accomplish:**
+  1. Explore CUHK-SZ courses with multi-criteria filtering, historical grade distributions, enrollment trends, and campus building hover maps (**Catalog**, **Grades**, **Enrollment**).
+  2. Preview sections on their real weekly timetable as dashed ghost blocks without modifying their plan (**Task 1**).
+  3. Protect compulsory classes with **Lock**, immediately see why conflicting sections overlap, inspect eligible alternatives with free-time trade-off summaries, and inspect waitlist release rules (**Task 2**).
+  4. Compare two candidate weeks side by side with explicit difference summaries and no pre-selected default, accept a plan with 10-second **Undo** and **Restore**, export `.ics`, and step through the **Ready for SIS** handoff checklist (**Task 3**).
+  5. Track 120-unit University Core, School Package, and Major degree progress across 4 years (**GradTrak**).
+
+---
+
+## 4. Operating Instructions
+
+The default starting plan (**Fall 2026 · My Plan**) contains 5 existing classes (`CSC 4130`, **`CSC 3170 [Locked]`**, `ENG 2001`, `CEC 3000`, `GEA 2000`) plus two pre-saved comparison options (`Option 1 · CSC 3150 #A` and `Option 2 · CSC 3150 #B`).
+
+### Task 1 — Preview a Section Without Changing Your Plan
+1. Click **Scheduler** in the top navigation bar and open **Fall 2026 · My Plan** (use **Setup** next to `Fall 2026` at any time to adjust your term, imported base classes, and `Locked` compulsory slots).
+2. Click **Add class** in the left sidebar and search `CSC 3150`.
+3. Hover or click **CSC 3150 #A** — its meetings appear on the weekly timetable as dashed **Preview** blocks with a top preview status bar (`not in your plan`) and a one-time dismissible preview tip (`Got it`).
+4. Click **CSC 3150 #A** again, click **×**, or press `Esc` to dismiss the preview with your plan untouched (or click **Use this section** to open the **Review** confirmation dialog before modifying your plan).
+
+### Task 2 — Resolve an Overlap with a Locked Compulsory Class
+1. In **Add class**, notice **CSC 3150 #C** displays a pre-click badge: **Overlaps CSC 3170 (Mon)**.
+2. Click **CSC 3150 #C** to preview it — the grid highlights the red overlap ring with locked **CSC 3170**, and **Use this section** is disabled with an explicit explanation.
+3. Click **Find alternative sections** to open the right-hand Alternatives Drawer while keeping the weekly grid visible.
+4. Hover over **Section A**, **Section B**, or **Section D** to ghost-preview each option and compare their free-time trade-offs (e.g., *Keeps Fri morning free*). Inspect the **Excluded sections** group to view **Section E**'s simulated waitlist queue and test **Simulate 1 dropped seat** (undoable via the 10-second toast).
+5. Click **Use this section** on an eligible section, review the summary, and click **Accept and update plan**. Test **Undo** in the 10-second toast, or click **Restore** in the sidebar context bar.
+
+### Task 3 — Compare Options & Hand Off to CUHK-SZ SIS
+1. From the Schedule Editor header, click **Compare**.
+2. In the right pane dropdown, select **Option 1 · CSC 3150 #A** (or **Option 2 · CSC 3150 #B**). Inspect the explicit `Frees / Unique / Overlaps` comparison summary beneath each header.
+3. Notice neither option is pre-selected by default. Click **Choose this option** on your preferred week, then click **Review ...** → **Accept and update plan**.
+4. Back in the editor, click **Ready for SIS** in the top-right header to inspect the registration window (`2026.11.18 09:00 – 2026.11.25 17:00`), seat-urgency warnings (`≤ 3` seats left), **Copy list**, **Export `.ics`**, **Print**, or click **Open Simulated SIS** (`/sis`) to walk through the simulated enrollment cart.
+
+### Exploring the Full Platform
+- **Catalog (`/catalog`)**: Search (`/`), filter by Department, Requirement, Level, Units, Days, or Time; hover building names for the CUHK-SZ campus mini-map; see real-time locked-class overlap badges.
+- **GradTrak (`/gradtrak/dashboard`)**: Manage 4-year semester blocks, custom labels, and track 120-unit CUHK-SZ University Core, School Package, and Major requirements.
+- **Grades (`/grades`)** & **Enrollment (`/enrollment`)**: Compare historical GPA distributions and SIS registration phase curves across up to 4 CUHK-SZ courses simultaneously.
+
+### Keyboard Shortcuts
+| Key | Action |
+|---|---|
+| `?` | Open Help & State Glossary modal |
+| `/` | Focus Catalog search input |
+| `Esc` | Close active preview, drawer, or modal (in Review dialogs, returns Back) |
+| `Tab` / `Enter` | Navigate and activate controls |
+
+---
+
+## 5. Limitations
+
+- **Simulated data only:** Course enrollments, remaining seats, waitlist queues, historical grade distributions, and the `/sis` enrollment portal use synthetic CUHK-SZ sample data; no live connection to university SIS exists.
+- **Local browser storage:** All edits are persisted in the current browser's `localStorage` without a cloud database or university SSO authentication.
+- **English UI & desktop focus:** The interface is English-only (matching CUHK-SZ English-medium instruction and course documentation) and optimized for desktop screens (`≥ 1280 px`).

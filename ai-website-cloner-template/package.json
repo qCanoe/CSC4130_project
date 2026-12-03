@@ -1,8 +1,8 @@
 {
-  "name": "ai-website-clone-template",
-  "version": "0.6.2",
+  "name": "planplayground-cuhksz",
+  "version": "1.0.0",
   "private": true,
-  "description": "Clone any website into a clean, modern Next.js codebase using AI coding agents",
+  "description": "PlanPlayground (CUHK-SZ): CSC4130 Team 4 Final Project — course discovery, conflict-aware timetable planning, multi-option comparison, degree tracking, and SIS handoff.",
   "author": "JCodesMore",
   "license": "MIT",
   "repository": {
@@ -32,7 +32,9 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "check": "npm run lint && npm run typecheck && npm run build"
+    "test": "node --test scripts/test-plan-logic.mjs",
+    "generate:data": "node scripts/generate-cuhksz-data.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",
