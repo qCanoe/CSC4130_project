@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import {
   createDefaultSchedules,
   loadSchedules,
+  popScheduleHistory,
+  pushScheduleHistory,
   saveSchedules,
   subscribeScheduleSync,
   type UserSchedule,
@@ -33,14 +35,15 @@ export function SchedulesPageClient() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
-  const [newSemester, setNewSemester] = useState("Spring 2027");
+  const [newSemester, setNewSemester] = useState("Fall 2026");
   const [semDropdownOpen, setSemDropdownOpen] = useState(false);
 
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [renameTarget, setRenameTarget] = useState<UserSchedule | null>(null);
   const [renameInput, setRenameInput] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<UserSchedule | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; undoable?: boolean } | null>(null);
+  const [toastPaused, setToastPaused] = useState(false);
 
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
@@ -57,10 +60,11 @@ export function SchedulesPageClient() {
   }, []);
 
   useEffect(() => {
-    if (!toast) return;
-    const id = window.setTimeout(() => setToast(null), 2600);
+    if (!toast || toastPaused) return;
+    const ms = toast.undoable ? 10000 : 2800;
+    const id = window.setTimeout(() => setToast(null), ms);
     return () => window.clearTimeout(id);
-  }, [toast]);
+  }, [toast, toastPaused]);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -83,8 +87,8 @@ export function SchedulesPageClient() {
   };
 
   const openCreateModal = () => {
-    setNewName(`Schedule ${schedules.length + 1}`);
-    setNewSemester("Spring 2027");
+    setNewName(`Option ${schedules.length + 1}`);
+    setNewSemester("Fall 2026");
     setSemDropdownOpen(false);
     setCreateOpen(true);
   };
@@ -120,16 +124,26 @@ export function SchedulesPageClient() {
     saveSchedules(next);
     setSchedules(next);
     setRenameTarget(null);
-    setToast(`Renamed schedule to "${trimmed}"`);
+    setToast({ msg: `Renamed schedule to "${trimmed}"` });
   };
 
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
+    pushScheduleHistory(`Deleted "${deleteTarget.name}"`, schedules);
     const next = schedules.filter((s) => s.id !== deleteTarget.id);
     saveSchedules(next);
     setSchedules(next);
+    const deletedName = deleteTarget.name;
     setDeleteTarget(null);
-    setToast(`Deleted "${deleteTarget.name}"`);
+    setToast({ msg: `Deleted "${deletedName}"`, undoable: true });
+  };
+
+  const handleUndo = () => {
+    const restored = popScheduleHistory();
+    if (restored) {
+      setSchedules(loadSchedules());
+      setToast({ msg: "Change undone. Your previous schedules are back." });
+    }
   };
 
   const groupedBySemester = useMemo(() => {
@@ -149,30 +163,30 @@ export function SchedulesPageClient() {
           ref={menuContainerRef}
           className="mx-auto mb-20 w-full max-w-[1136px]"
         >
-          {/* Centered Hero — exact match to both signed-out and signed-in live /schedules */}
-          <section className="mx-auto flex max-w-[568px] flex-col items-center px-4 py-20 text-center">
-            <h1 className="m-0 mb-4 text-[32px] font-bold leading-[1.2] tracking-[-0.02em] text-[var(--heading-color)]">
-              Welcome to Berkeleytime&apos;s Scheduler
+          {/* Centered Hero — refined vertical rhythm & balanced display type */}
+          <section className="mx-auto flex max-w-[600px] flex-col items-center px-4 pt-12 pb-10 text-center">
+            <h1 className="m-0 mb-3 text-[32px] font-bold leading-[1.15] tracking-[-0.025em] text-[var(--heading-color)]">
+              Welcome to PlanPlayground&apos;s Scheduler
             </h1>
-            <p className="m-0 mb-8 text-[18px] font-normal leading-[1.45] text-[var(--paragraph-color)]">
-              Use our scheduler to build your ideal schedule. Search our catalog
-              to add new classes or select from saved ones, and add your own
-              time preferences.
+            <p className="m-0 mb-6 max-w-[54ch] text-[16px] font-normal leading-[1.55] text-[var(--paragraph-color)]">
+              Preview CUHK-SZ course sections on your real week, protect locked
+              compulsory classes, compare options side by side, and prepare your
+              registration checklist for SIS.
             </p>
             {signedIn ? (
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="inline-flex h-8 items-center gap-2 rounded-[4px] bg-[var(--blue-500)] px-3 text-[13px] font-medium leading-none text-white hover:bg-[var(--blue-hover)] active:bg-[var(--blue-700)] cursor-pointer"
+                className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-[var(--blue-500)] px-4 text-[14px] font-medium leading-none text-white hover:bg-[var(--blue-hover)] active:bg-[var(--blue-700)] cursor-pointer"
               >
-                <PlusIcon size={14} />
+                <PlusIcon size={15} />
                 <span>Create a schedule</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleSignIn}
-                className="inline-flex h-8 items-center gap-2 rounded-[4px] bg-[var(--blue-500)] px-3 text-[13px] font-medium leading-none text-white hover:bg-[var(--blue-hover)] active:bg-[var(--blue-700)] cursor-pointer"
+                className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-[var(--blue-500)] px-4 text-[14px] font-medium leading-none text-white hover:bg-[var(--blue-hover)] active:bg-[var(--blue-700)] cursor-pointer"
               >
                 <span>Sign in</span>
                 <ArrowRightIcon size={15} />
@@ -193,8 +207,8 @@ export function SchedulesPageClient() {
                     <span>{semester}</span>
                   </div>
 
-                  {/* Exact 250x300 rounded 20px Schedule Cards */}
-                  <div className="grid grid-cols-[repeat(auto-fill,250px)] gap-4">
+                  {/* Refined 264x296 Schedule Cards so option section suffixes (#A/#B) never truncate */}
+                  <div className="grid grid-cols-[repeat(auto-fill,264px)] gap-4">
                     {items.map((sched) => {
                       const isMenuOpen = menuOpenId === sched.id;
                       return (
@@ -209,7 +223,7 @@ export function SchedulesPageClient() {
                               router.push(`/schedules/${sched.id}`);
                             }
                           }}
-                          className="group relative flex h-[300px] w-[250px] flex-col overflow-hidden rounded-[20px] border border-[var(--border-color)] bg-[var(--foreground-color)] text-left transition-shadow hover:shadow-md cursor-pointer"
+                          className="group relative flex h-[296px] w-[264px] flex-col overflow-hidden rounded-[16px] border border-[var(--border-color)] bg-[var(--foreground-color)] text-left transition-shadow hover:shadow-md cursor-pointer"
                         >
                           {/* Upper Mini Weekly Calendar Grid */}
                           <div className="relative flex-1 overflow-hidden bg-[var(--background-color)]">
@@ -217,14 +231,23 @@ export function SchedulesPageClient() {
                           </div>
 
                           {/* Card Footer */}
-                          <div className="relative z-[2] flex items-center justify-between border-t border-[var(--border-color)] bg-[var(--foreground-color)] p-5">
-                            <div className="min-w-0 flex-1 pr-2">
-                              <h3 className="m-0 truncate text-[16px] font-semibold tracking-[-0.16px] text-[var(--heading-color)]">
-                                {sched.name}
-                              </h3>
-                              <p className="mt-1 mb-0 text-[14px] font-medium tracking-[-0.14px] text-[var(--paragraph-color)]">
-                                {sched.classes.length}{" "}
-                                {sched.classes.length === 1 ? "class" : "classes"}
+                          <div className="relative z-[2] flex items-center justify-between gap-2 border-t border-[var(--border-color)] bg-[var(--foreground-color)] px-4 py-3.5">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <h3 className="bt-course-heading m-0 truncate text-[15px] font-semibold leading-[1.3] text-[var(--heading-color)]">
+                                  {sched.name}
+                                </h3>
+                              </div>
+                              <p className="mt-1 mb-0 flex items-center gap-2 text-[13px] font-medium text-[var(--paragraph-color)] tabular-nums">
+                                <span>
+                                  {sched.classes.length}{" "}
+                                  {sched.classes.length === 1 ? "class" : "classes"}
+                                </span>
+                                {sched.isActivePlan && (
+                                  <span className="rounded bg-[var(--blue-500-20)] px-1.5 py-0.5 text-[12px] font-semibold leading-none text-[var(--blue-500)]">
+                                    Active plan
+                                  </span>
+                                )}
                               </p>
                             </div>
 
@@ -514,9 +537,21 @@ export function SchedulesPageClient() {
       {toast && (
         <div
           role="status"
-          className="bt-anim-toast fixed right-5 bottom-5 z-[1100] rounded-[6px] border border-[var(--border-color)] bg-[var(--foreground-color)] px-4 py-2.5 text-[13px] font-medium text-[var(--heading-color)] shadow-lg"
+          aria-live="polite"
+          onMouseEnter={() => setToastPaused(true)}
+          onMouseLeave={() => setToastPaused(false)}
+          className="bt-anim-toast fixed right-5 bottom-5 z-[1100] flex items-center gap-3 rounded-[6px] border border-[var(--border-color)] bg-[var(--foreground-color)] px-4 py-2.5 text-[13px] font-medium text-[var(--heading-color)] shadow-lg"
         >
-          {toast}
+          <span>{toast.msg}</span>
+          {toast.undoable && (
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="rounded-[4px] bg-[var(--blue-500)] px-2.5 py-1 text-[12px] font-medium text-white hover:bg-[var(--blue-hover)] cursor-pointer"
+            >
+              Undo
+            </button>
+          )}
         </div>
       )}
     </div>

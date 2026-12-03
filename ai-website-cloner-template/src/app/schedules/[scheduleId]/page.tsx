@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { ScheduleEditorClient } from "@/components/sites/berkeleytime/ScheduleEditorClient";
 
 interface ScheduleDetailPageProps {
@@ -8,5 +9,9 @@ export default async function ScheduleDetailPage({
   params,
 }: ScheduleDetailPageProps) {
   const { scheduleId } = await params;
-  return <ScheduleEditorClient scheduleId={decodeURIComponent(scheduleId)} />;
+  return (
+    <Suspense fallback={<div className="h-dvh w-full bg-[var(--background-color)]" />}>
+      <ScheduleEditorClient scheduleId={decodeURIComponent(scheduleId)} />
+    </Suspense>
+  );
 }

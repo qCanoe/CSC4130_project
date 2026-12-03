@@ -111,7 +111,7 @@ export function MonthlyCalendarGrid({ schedule }: MonthlyCalendarGridProps) {
           </span>
         </div>
         <span className="truncate">
-          All times are listed in Pacific Standard Time (PST)
+          All times are listed in China Standard Time (CST, UTC+8)
         </span>
       </div>
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type {
   CatalogCourse,
   CatalogFilterState,
@@ -15,18 +15,35 @@ import {
   generateScheduleIcs,
   getScheduleColorHex,
   getScheduleUnits,
+  loadHistoryStack,
+  loadPreviewTipSeen,
+  loadReleasedSeats,
   loadSchedules,
+  popScheduleHistory,
+  pushScheduleHistory,
+  releaseOneSeat,
+  savePreviewTipSeen,
   saveSchedules,
   SCHEDULE_COLORS,
   subscribeScheduleSync,
+  unreleaseOneSeat,
   type CustomScheduleEvent,
+  type ScheduledClassEntry,
+  type ScheduleHistorySnapshot,
   type UserSchedule,
 } from "@/lib/berkeleytime/scheduler-store";
+import {
+  computeTradeoffLine,
+  detectScheduleConflicts,
+  getSeatSummary,
+  getSisWindow,
+} from "@/lib/berkeleytime/plan-logic";
 import {
   buildCourseUrl,
   CATALOG_DATA,
   DEFAULT_FILTERS,
   filterAndSortCourses,
+  formatLocationName,
   formatMeetingTime,
   formatSectionBadge,
   formatUnits,
@@ -48,6 +65,10 @@ import { WeeklyScheduleGrid } from "./WeeklyScheduleGrid";
 import { MonthlyCalendarGrid } from "./MonthlyCalendarGrid";
 import { FilterSidebar } from "./FilterSidebar";
 import { CourseDetail } from "./CourseDetail";
+import { AlternativesDrawer } from "./AlternativesDrawer";
+import { SisHandoffModal } from "./SisHandoffModal";
+import { TermSetupModal } from "./TermSetupModal";
+import { useDialogFocus } from "./useDialogFocus";
 import {
   AddCustomEventModal,
   CloneScheduleModal,
@@ -64,6 +85,8 @@ import {
   EditPencilIcon,
   EyeIcon,
   FilterIcon,
+  InfoCircleIcon,
+  LockIcon,
   MoreHorizIcon,
   PlusIcon,
   SearchIcon,
@@ -84,9 +107,12 @@ type EditorMode = "schedule" | "calendar";
 
 export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [schedules, setSchedules] = useState<UserSchedule[]>(() =>
     createDefaultSchedules()
   );
+  const [historyStack, setHistoryStack] = useState<ScheduleHistorySnapshot[]>([]);
+  const [releasedSeats, setReleasedSeats] = useState<Record<string, number>>({});
   const [mode, setMode] = useState<EditorMode>("schedule");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const modeTabRefs = useRef<Record<EditorMode, HTMLButtonElement | null>>({
@@ -122,7 +148,16 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
   const [addFilters, setAddFilters] = useState<CatalogFilterState>(DEFAULT_FILTERS);
   const [cardMenuId, setCardMenuId] = useState<string | null>(null);
 
-  // Right 640px Course Detail Drawer ("See details", matching step_301_shot_1)
+  // PlanPlayground additive HMI states: Ghost Preview, Review Dialog, Alternatives Drawer, Setup, Ready for SIS
+  const [pinnedPreviewCourseId, setPinnedPreviewCourseId] = useState<string | null>(null);
+  const [hoveredPreviewCourse, setHoveredPreviewCourse] = useState<CatalogCourse | null>(null);
+  const [reviewSectionCourse, setReviewSectionCourse] = useState<CatalogCourse | null>(null);
+  const [alternativesTarget, setAlternativesTarget] = useState<CatalogCourse | null>(null);
+  const [setupModalOpen, setSetupModalOpen] = useState(false);
+  const [sisModalOpen, setSisModalOpen] = useState(false);
+  const [previewTipSeen, setPreviewTipSeen] = useState(true);
+
+  // Right 640px Course Detail Drawer ("See details")
   const [detailCourseId, setDetailCourseId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<DetailTab>("overview");
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(() => new Set());
@@ -136,7 +171,24 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
   const [generateOpen, setGenerateOpen] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    msg: string;
+    undoable?: boolean;
+    onUndoAction?: () => void;
+  } | null>(null);
+  const [toastPaused, setToastPaused] = useState(false);
+
+  // Accessible dialog focus management (Verification Record §2.2 #3)
+  const reviewDialogRef = useRef<HTMLDivElement>(null);
+  const renameDialogRef = useRef<HTMLDivElement>(null);
+  const detailDrawerRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(reviewDialogRef, { trapFocus: true, active: Boolean(reviewSectionCourse) });
+  useDialogFocus(renameDialogRef, { trapFocus: true, active: renameOpen });
+  useDialogFocus(detailDrawerRef, { trapFocus: true, active: Boolean(detailCourseId) });
+
+  const showToast = (msg: string, undoable = false, onUndoAction?: () => void) => {
+    setToast({ msg, undoable, onUndoAction });
+  };
 
   // Keep persisted theme applied to body
   useEffect(() => {
@@ -154,13 +206,21 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
   }, []);
 
   useEffect(() => {
-    const sync = () => setSchedules(loadSchedules());
+    const sync = () => {
+      setSchedules(loadSchedules());
+      setHistoryStack(loadHistoryStack());
+      setReleasedSeats(loadReleasedSeats());
+      setPreviewTipSeen(loadPreviewTipSeen());
+    };
     const syncBookmarks = () => setBookmarkedIds(new Set(loadBookmarkIds()));
     const syncAlerts = () => setAlertIds(new Set(loadAlertIds()));
     const timer = window.setTimeout(() => {
       sync();
       syncBookmarks();
       syncAlerts();
+      if (searchParams.get("accepted") === "1") {
+        showToast("Plan updated. Registration in CUHK-SZ SIS is still needed.", true);
+      }
     }, 0);
     const unsub = subscribeScheduleSync(sync);
     const unsubBm = subscribeBookmarksSync(syncBookmarks);
@@ -171,21 +231,62 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
       unsubBm();
       unsubAlerts();
     };
-  }, []);
+  }, [searchParams]);
 
   useEffect(() => {
-    if (!toast) return;
-    const id = window.setTimeout(() => setToast(null), 2600);
+    if (!toast || toastPaused) return;
+    const ms = toast.undoable ? 10000 : 2800;
+    const id = window.setTimeout(() => setToast(null), ms);
     return () => window.clearTimeout(id);
-  }, [toast]);
+  }, [toast, toastPaused]);
+
+  // Esc closes Review modal / pinned preview / drawers / modals cleanly (C22 / §2.2 #3)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (alternativesTarget || sisModalOpen || setupModalOpen) return; // handled by child dialog
+      if (reviewSectionCourse) {
+        e.preventDefault();
+        setReviewSectionCourse(null);
+      } else if (detailCourseId) {
+        setDetailCourseId(null);
+      } else if (renameOpen) {
+        setRenameOpen(false);
+      } else if (pinnedPreviewCourseId) {
+        setPinnedPreviewCourseId(null);
+      } else if (addFiltersOpen) {
+        setAddFiltersOpen(false);
+      } else if (addClassOpen) {
+        setAddClassOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    alternativesTarget,
+    sisModalOpen,
+    setupModalOpen,
+    reviewSectionCourse,
+    detailCourseId,
+    renameOpen,
+    pinnedPreviewCourseId,
+    addFiltersOpen,
+    addClassOpen,
+  ]);
 
   const schedule = useMemo(
     () => schedules.find((s) => s.id === scheduleId) ?? schedules[0] ?? null,
     [schedules, scheduleId]
   );
 
-  const updateCurrentSchedule = (updater: (cur: UserSchedule) => UserSchedule) => {
+  const updateCurrentSchedule = (
+    updater: (cur: UserSchedule) => UserSchedule,
+    historyLabel?: string
+  ) => {
     if (!schedule) return;
+    if (historyLabel) {
+      pushScheduleHistory(historyLabel, schedules);
+    }
     const next = schedules.map((s) =>
       s.id === schedule.id
         ? { ...updater(s), updatedAt: new Date().toISOString() }
@@ -193,6 +294,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
     );
     saveSchedules(next);
     setSchedules(next);
+    setHistoryStack(loadHistoryStack());
   };
 
   const totalUnits = schedule ? getScheduleUnits(schedule) : 0;
@@ -200,7 +302,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
   const effectiveAddFilters = useMemo<CatalogFilterState>(
     () => ({
       ...addFilters,
-      semester: schedule?.semester ?? "Spring 2027",
+      semester: schedule?.semester ?? "Fall 2026",
     }),
     [addFilters, schedule?.semester]
   );
@@ -222,42 +324,221 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
     [detailCourse]
   );
 
-  const handleToggleCourse = (courseId: string) => {
+  const pinnedPreviewCourse = useMemo(
+    () =>
+      pinnedPreviewCourseId
+        ? CATALOG_DATA.courses.find((c) => c.id === pinnedPreviewCourseId) ?? null
+        : null,
+    [pinnedPreviewCourseId]
+  );
+
+  const activePreviewCourse = hoveredPreviewCourse ?? pinnedPreviewCourse;
+
+  const pinnedPreviewConflicts = useMemo(
+    () =>
+      pinnedPreviewCourse && schedule
+        ? detectScheduleConflicts(schedule, pinnedPreviewCourse, null, true)
+        : [],
+    [pinnedPreviewCourse, schedule]
+  );
+  const pinnedHasLockedConflict = pinnedPreviewConflicts.some((c) => c.isLocked);
+  const pinnedSeats = useMemo(
+    () =>
+      pinnedPreviewCourse
+        ? getSeatSummary(pinnedPreviewCourse, null, releasedSeats)
+        : null,
+    [pinnedPreviewCourse, releasedSeats]
+  );
+
+  const hasSiblingSections = (course: CatalogCourse) =>
+    CATALOG_DATA.courses.filter(
+      (c) =>
+        c.year === course.year &&
+        c.semester === course.semester &&
+        c.subject === course.subject &&
+        c.courseNumber === course.courseNumber
+    ).length > 1;
+
+  const handleAcceptCourseIntoPlan = (course: CatalogCourse) => {
     if (!schedule) return;
-    const exists = schedule.classes.some((c) => c.courseId === courseId);
-    if (exists) {
-      updateCurrentSchedule((cur) => ({
-        ...cur,
-        classes: cur.classes.filter((c) => c.courseId !== courseId),
-      }));
-      setToast("Removed class from schedule");
-    } else {
-      const palette: Array<typeof SCHEDULE_COLORS[number]["id"]> = [
-        "blue",
-        "purple",
-        "green",
-        "orange",
-        "red",
-        "pink",
-      ];
-      const nextColor = palette[schedule.classes.length % palette.length];
-      updateCurrentSchedule((cur) => ({
+    const conflicts = detectScheduleConflicts(schedule, course, null, true);
+    if (conflicts.some((c) => c.isLocked)) {
+      setPinnedPreviewCourseId(course.id);
+      showToast(conflicts[0].summary);
+      return;
+    }
+
+    const palette: Array<(typeof SCHEDULE_COLORS)[number]["id"]> = [
+      "green",
+      "blue",
+      "purple",
+      "orange",
+      "cyan",
+      "pink",
+    ];
+    updateCurrentSchedule((cur) => {
+      // Replace any existing section of the exact same course (subject + courseNumber)
+      const filtered = cur.classes.filter((entry) => {
+        const existing = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+        return !(
+          existing &&
+          existing.subject === course.subject &&
+          existing.courseNumber === course.courseNumber
+        );
+      });
+      const existingSame = cur.classes.find((entry) => {
+        const existing = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+        return Boolean(
+          existing &&
+            existing.subject === course.subject &&
+            existing.courseNumber === course.courseNumber
+        );
+      });
+      const color = existingSame?.color ?? palette[filtered.length % palette.length];
+      return {
         ...cur,
         classes: [
-          ...cur.classes,
-          { courseId, color: nextColor, selectedSectionId: null },
+          ...filtered,
+          { courseId: course.id, color, selectedSectionId: null },
         ],
-      }));
-      setToast("Added class to schedule");
+      };
+    }, `Added ${course.subject} ${course.courseNumber} ${formatSectionBadge(course.number)}`);
+
+    setPinnedPreviewCourseId(null);
+    setHoveredPreviewCourse(null);
+    showToast(
+      `Updated plan with ${course.subject} ${course.courseNumber} ${formatSectionBadge(course.number)} (planning only — register in SIS)`,
+      true
+    );
+  };
+
+  const handleSaveCourseAsNewOption = (course: CatalogCourse) => {
+    if (!schedule) return;
+    const filtered = schedule.classes.filter((entry) => {
+      const existing = CATALOG_DATA.courses.find((c) => c.id === entry.courseId);
+      return !(
+        existing &&
+        existing.subject === course.subject &&
+        existing.courseNumber === course.courseNumber
+      );
+    });
+    const optionCount = schedules.filter((s) => s.semester === schedule.semester).length;
+    const newOption: UserSchedule = {
+      id: `opt-${Date.now()}`,
+      name: `Option ${optionCount} · ${course.subject} ${course.courseNumber} ${formatSectionBadge(course.number)}`,
+      semester: schedule.semester,
+      classes: [
+        ...filtered.map((c) => ({ ...c })),
+        { courseId: course.id, color: "green", selectedSectionId: null },
+      ],
+      events: schedule.events.map((e) => ({ ...e })),
+      updatedAt: new Date().toISOString(),
+    };
+    const next = [...schedules, newOption];
+    saveSchedules(next);
+    setSchedules(next);
+    showToast(`Saved "${newOption.name}" for Compare`);
+  };
+
+  const handleRequestUseSection = (course: CatalogCourse) => {
+    if (!schedule) return;
+    const conflicts = detectScheduleConflicts(schedule, course, null, true);
+    if (conflicts.some((c) => c.isLocked)) {
+      setPinnedPreviewCourseId(course.id);
+      showToast(`${conflicts[0].summary} — open Find alternatives.`);
+      return;
+    }
+    const seats = getSeatSummary(course, null, releasedSeats);
+    if (seats.isFull) {
+      setPinnedPreviewCourseId(course.id);
+      showToast(`${seats.label} — open Find alternatives to check open sections or waitlist rules.`);
+      return;
+    }
+    setReviewSectionCourse(course);
+  };
+
+  const handleToggleCourse = (courseId: string) => {
+    if (!schedule) return;
+    const exists = schedule.classes.find((c) => c.courseId === courseId);
+    if (exists) {
+      if (exists.locked) {
+        showToast("Unlock this compulsory class first before removing it.");
+        return;
+      }
+      const course = CATALOG_DATA.courses.find((c) => c.id === courseId);
+      updateCurrentSchedule(
+        (cur) => ({
+          ...cur,
+          classes: cur.classes.filter((c) => c.courseId !== courseId),
+        }),
+        `Removed ${course ? `${course.subject} ${course.courseNumber}` : "class"}`
+      );
+      showToast("Removed class from schedule", true);
+      return;
+    }
+
+    const course = CATALOG_DATA.courses.find((c) => c.id === courseId);
+    if (!course) return;
+    handleRequestUseSection(course);
+  };
+
+  const handleUndo = () => {
+    const restored = popScheduleHistory();
+    if (restored) {
+      setSchedules(loadSchedules());
+      setHistoryStack(loadHistoryStack());
+      showToast(`Change undone (${restored.label}). Previous plan restored.`);
     }
   };
 
+  const handleSimulateSeatRelease = (courseId: string) => {
+    const next = releaseOneSeat(courseId);
+    setReleasedSeats(next);
+    const c = CATALOG_DATA.courses.find((x) => x.id === courseId);
+    const label = c ? `${c.subject} ${c.courseNumber} ${formatSectionBadge(c.number)}` : "section";
+    showToast(
+      `Simulated 1 dropped seat for ${label} (demo)`,
+      true,
+      () => {
+        const reverted = unreleaseOneSeat(courseId);
+        setReleasedSeats(reverted);
+        showToast(`Undid simulated seat release for ${label}`);
+      }
+    );
+  };
+
+  const handleApplyTermSetup = (
+    nextSemester: string,
+    nextClasses: ScheduledClassEntry[]
+  ) => {
+    if (!schedule) return;
+    updateCurrentSchedule(
+      (cur) => ({
+        ...cur,
+        semester: nextSemester,
+        classes: nextClasses,
+      }),
+      `Updated ${nextSemester} base classes`
+    );
+    setPinnedPreviewCourseId(null);
+    setHoveredPreviewCourse(null);
+    showToast(`Applied ${nextSemester} setup (${nextClasses.length} classes)`, true);
+  };
+
+  const handleDismissPreviewTip = () => {
+    setPreviewTipSeen(true);
+    savePreviewTipSeen(true);
+  };
+
   const handleAddCustomEvent = (evt: CustomScheduleEvent) => {
-    updateCurrentSchedule((cur) => ({
-      ...cur,
-      events: [...cur.events, evt],
-    }));
-    setToast(`Added "${evt.title}"`);
+    updateCurrentSchedule(
+      (cur) => ({
+        ...cur,
+        events: [...cur.events, evt],
+      }),
+      `Added event "${evt.title}"`
+    );
+    showToast(`Added "${evt.title}"`, true);
   };
 
   const handleExportIcs = () => {
@@ -272,7 +553,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    setToast(`Exported ${schedule.name.replace(/\s+/g, "_")}.ics`);
+    showToast(`Exported ${schedule.name.replace(/\s+/g, "_")}.ics`);
   };
 
   const handleCloneConfirm = (newName: string, includeEvents: boolean) => {
@@ -288,7 +569,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
     const next = [cloned, ...schedules];
     saveSchedules(next);
     setSchedules(next);
-    setToast(`Cloned to "${newName}"`);
+    showToast(`Cloned to "${newName}"`);
     router.push(`/schedules/${cloned.id}`);
   };
 
@@ -297,12 +578,12 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
     if (!trimmed || !schedule) return;
     updateCurrentSchedule((cur) => ({ ...cur, name: trimmed }));
     setRenameOpen(false);
-    setToast(`Renamed schedule to "${trimmed}"`);
+    showToast(`Renamed schedule to "${trimmed}"`);
   };
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[var(--background-color)]">
-      {/* Custom 56px Full-Viewport Editor Header (NO global Navbar — matches step_291_shot_1) */}
+      {/* Preserved 56px Full-Viewport Editor Header */}
       <header className="flex h-[56px] w-full shrink-0 items-center border-b border-[var(--border-color)] bg-[var(--foreground-color)]">
         {/* Left Sidebar Header Group (aligned 384px with sidebar when expanded) */}
         <div
@@ -364,7 +645,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
         {/* Vertical Separator */}
         <div className="h-6 w-[1px] shrink-0 bg-[var(--border-color)]" />
 
-        {/* Center Mode Tabs (Schedule / Calendar) with sliding blue bar */}
+        {/* Center Mode Tabs (Schedule / Calendar) + subtle Planning Boundary Pill */}
         <div className="relative ml-3 flex items-center gap-0.5">
           <span
             aria-hidden="true"
@@ -399,12 +680,12 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
           ))}
         </div>
 
-        {/* Right 5 Action Buttons (Generate, Compare, Clone, Export, Share) */}
-        <div className="ml-auto flex items-center gap-2.5 pr-3 overflow-x-auto bt-no-scrollbar">
+        {/* Right Action Buttons: Preserved 5 (Generate, Compare, Clone, Export, Share) + Ready for SIS */}
+        <div className="ml-auto flex items-center gap-1.5 pr-3 overflow-x-auto bt-no-scrollbar">
           <button
             type="button"
             onClick={() => setGenerateOpen(true)}
-            className="inline-flex h-8 shrink-0 items-center gap-2 rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] border border-[var(--border-color)] px-2.5 text-[13px] font-medium text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
           >
             <ShuffleIcon size={14} />
             <span>Generate</span>
@@ -412,7 +693,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
 
           <Link
             href={`/schedules/${schedule?.id ?? scheduleId}/compare`}
-            className="inline-flex h-8 shrink-0 items-center gap-2 rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--paragraph-color)] no-underline hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)]"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] border border-[var(--border-color)] px-2.5 text-[13px] font-medium text-[var(--paragraph-color)] no-underline hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)]"
           >
             <ColumnsIcon size={14} />
             <span>Compare</span>
@@ -421,7 +702,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
           <button
             type="button"
             onClick={() => setCloneOpen(true)}
-            className="inline-flex h-8 shrink-0 items-center gap-2 rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] border border-[var(--border-color)] px-2.5 text-[13px] font-medium text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
           >
             <CopyIcon size={14} />
             <span>Clone</span>
@@ -430,7 +711,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
           <button
             type="button"
             onClick={handleExportIcs}
-            className="inline-flex h-8 shrink-0 items-center gap-2 rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] border border-[var(--border-color)] px-2.5 text-[13px] font-medium text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
           >
             <UploadIcon size={14} />
             <span>Export</span>
@@ -439,17 +720,26 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
           <button
             type="button"
             onClick={() => setShareOpen(true)}
-            className="inline-flex h-8 shrink-0 items-center gap-2 rounded-[4px] bg-[var(--blue-500)] px-3 text-[13px] font-medium text-white hover:bg-[var(--blue-hover)] active:bg-[var(--blue-700)] cursor-pointer"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] border border-[var(--border-color)] px-2.5 text-[13px] font-medium text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
           >
-            <span>Share</span>
             <ShareUploadIcon size={14} />
+            <span>Share</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSisModalOpen(true)}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[4px] bg-[var(--blue-500)] px-2.5 text-[13px] font-medium text-white hover:bg-[var(--blue-hover)] active:bg-[var(--blue-700)] cursor-pointer"
+          >
+            <span>Ready for SIS</span>
+            <ArrowRightIcon size={13} />
           </button>
         </div>
       </header>
 
       {/* Main Editor Body */}
       <div className="relative flex flex-1 min-h-0 overflow-hidden">
-        {/* Smoothly Collapsible 384px Left Sidebar */}
+        {/* Preserved Smoothly Collapsible 384px Left Sidebar */}
         <aside
           aria-hidden={sidebarCollapsed}
           className={`flex h-full shrink-0 flex-col bg-[var(--foreground-color)] overflow-hidden transition-[width,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -458,22 +748,46 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
               : "w-[384px] opacity-100 border-r border-[var(--border-color)]"
           }`}
         >
-          <div key={addClassOpen ? "add" : "list"} className="bt-anim-tab-fade flex h-full w-[384px] flex-col overflow-hidden">
+          <div
+            key={addClassOpen ? "add" : "list"}
+            className="bt-anim-tab-fade flex h-full w-[384px] flex-col overflow-hidden"
+          >
             {!addClassOpen ? (
-              /* Default Schedule Sidebar (matching step_291_shot_1) */
+              /* Default Schedule Sidebar */
               <div className="bt-thin-scrollbar flex h-full flex-col overflow-y-auto p-3 gap-3">
-                {/* Context Bar: Fall 2026 | 0 classes, 0 unit */}
+                {/* Context Bar */}
                 <div className="flex items-center justify-between text-[13px] font-medium text-[var(--paragraph-color)]">
-                  <span>{schedule?.semester ?? "Spring 2027"}</span>
-                  <span className="tabular-nums">
-                    {formatClassesAndUnits(
-                      schedule?.classes.length ?? 0,
-                      totalUnits
+                  <div className="flex items-center gap-2">
+                    <span>{schedule?.semester ?? "Fall 2026"}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSetupModalOpen(true)}
+                      className="rounded border border-[var(--border-color)] px-2 py-0.5 text-[12px] font-medium text-[var(--secondary-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
+                    >
+                      Setup
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="tabular-nums">
+                      {formatClassesAndUnits(
+                        schedule?.classes.length ?? 0,
+                        totalUnits
+                      )}
+                    </span>
+                    {historyStack.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleUndo}
+                        title={`Restore: ${historyStack[0].label}`}
+                        className="rounded border border-[var(--border-color)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--blue-500)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+                      >
+                        Restore
+                      </button>
                     )}
-                  </span>
+                  </div>
                 </div>
 
-                {/* Two 48px Primary Blue Action Buttons */}
+                {/* Preserved Two 48px Primary Blue Action Buttons */}
                 <button
                   type="button"
                   onClick={() => {
@@ -505,6 +819,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                       if (!course) return null;
                       const detail = getCourseDetail(course);
                       const colorHex = getScheduleColorHex(entry.color);
+                      const multiSec = hasSiblingSections(course);
 
                       return (
                         <div
@@ -526,12 +841,19 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                                   setDetailCourseId(course.id);
                                   setDetailTab("overview");
                                 }}
-                                className="bt-course-heading truncate text-left text-[15px] font-semibold text-[var(--heading-color)] hover:underline cursor-pointer"
+                                className="bt-course-heading flex items-center gap-1.5 truncate text-left text-[15px] font-semibold text-[var(--heading-color)] hover:underline cursor-pointer"
                               >
-                                {course.subject} {course.courseNumber}{" "}
-                                <span className="font-medium text-[var(--paragraph-color)]">
-                                  {formatSectionBadge(course.number)}
+                                <span className="truncate">
+                                  {course.subject} {course.courseNumber}{" "}
+                                  <span className="font-medium text-[var(--paragraph-color)]">
+                                    {formatSectionBadge(course.number)}
+                                  </span>
                                 </span>
+                                {entry.locked && (
+                                  <span className="inline-flex shrink-0 items-center gap-1 rounded bg-[var(--button-hover-color)] px-1.5 py-0.5 text-[12px] font-medium leading-none text-[var(--secondary-color)]">
+                                    <LockIcon size={10} /> Locked
+                                  </span>
+                                )}
                               </button>
 
                               <div className="flex shrink-0 items-center gap-1">
@@ -580,6 +902,44 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                                   )}
                                 </div>
 
+                                {/* Additive Lock / Unlock Compulsory Toggle */}
+                                <button
+                                  type="button"
+                                  aria-label={
+                                    entry.locked
+                                      ? `Unlock ${course.subject} ${course.courseNumber}`
+                                      : `Lock ${course.subject} ${course.courseNumber}`
+                                  }
+                                  aria-pressed={Boolean(entry.locked)}
+                                  title={
+                                    entry.locked
+                                      ? "Locked compulsory class (click to unlock)"
+                                      : "Lock class to prevent overlaps"
+                                  }
+                                  onClick={() => {
+                                    updateCurrentSchedule((cur) => ({
+                                      ...cur,
+                                      classes: cur.classes.map((c) =>
+                                        c.courseId === entry.courseId
+                                          ? { ...c, locked: !c.locked }
+                                          : c
+                                      ),
+                                    }));
+                                    showToast(
+                                      entry.locked
+                                        ? `Unlocked ${course.subject} ${course.courseNumber}`
+                                        : `Locked ${course.subject} ${course.courseNumber} as compulsory`
+                                    );
+                                  }}
+                                  className={`inline-flex h-6 w-6 items-center justify-center rounded cursor-pointer ${
+                                    entry.locked
+                                      ? "bg-[var(--button-hover-color)] text-[var(--heading-color)]"
+                                      : "text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)]"
+                                  }`}
+                                >
+                                  <LockIcon size={13} />
+                                </button>
+
                                 <button
                                   type="button"
                                   aria-label={entry.hidden ? "Show class" : "Hide class"}
@@ -612,15 +972,25 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                             <p className="mt-0.5 mb-0 truncate text-[13px] text-[var(--description-color)]">
                               {course.title}
                             </p>
-                            <div className="mt-1.5 flex items-center gap-2 text-[12px] text-[var(--paragraph-color)]">
-                              <span>{formatMeetingTime(detail.primaryMeetings[0])}</span>
-                              <span>·</span>
-                              <span>{formatUnits(course.unitsMin, course.unitsMax)}</span>
+                            <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px] text-[var(--paragraph-color)]">
+                              <span className="truncate">
+                                {formatMeetingTime(detail.primaryMeetings[0])} ·{" "}
+                                {formatUnits(course.unitsMin, course.unitsMax)}
+                              </span>
+                              {multiSec && !entry.locked && (
+                                <button
+                                  type="button"
+                                  onClick={() => setAlternativesTarget(course)}
+                                  className="shrink-0 text-[12px] font-medium text-[var(--blue-500)] hover:underline cursor-pointer"
+                                >
+                                  Switch section
+                                </button>
+                              )}
                             </div>
 
                             {detail.sections.length > 0 && (
                               <select
-                                aria-label={`Section for ${course.subject} ${course.courseNumber}`}
+                                aria-label={`Tutorial or lab for ${course.subject} ${course.courseNumber}`}
                                 value={entry.selectedSectionId ?? ""}
                                 onChange={(e) => {
                                   const val = e.target.value || null;
@@ -635,7 +1005,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                                 }}
                                 className="mt-2 h-8 w-full rounded-[4px] border border-[var(--border-color)] bg-[var(--background-color)] px-2 text-[12px] text-[var(--secondary-color)] outline-none focus:border-[var(--blue-500)]"
                               >
-                                <option value="">Select discussion / lab</option>
+                                <option value="">Select tutorial / lab</option>
                                 {detail.sections.slice(0, 15).map((sec) => (
                                   <option key={sec.sectionId} value={sec.sectionId}>
                                     {sec.component} {sec.number} ·{" "}
@@ -680,10 +1050,13 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                             type="button"
                             aria-label={`Remove ${evt.title}`}
                             onClick={() =>
-                              updateCurrentSchedule((cur) => ({
-                                ...cur,
-                                events: cur.events.filter((e) => e.id !== evt.id),
-                              }))
+                              updateCurrentSchedule(
+                                (cur) => ({
+                                  ...cur,
+                                  events: cur.events.filter((e) => e.id !== evt.id),
+                                }),
+                                `Removed "${evt.title}"`
+                              )
                             }
                             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--red-500)] cursor-pointer"
                           >
@@ -696,7 +1069,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                 )}
               </div>
             ) : (
-              /* Add a course to this schedule Sidebar (matching step_282_shot_1) */
+              /* Add a course to this schedule Sidebar (with live Ghost Preview & pre-click conflict/seat badges) */
               <div className="bt-anim-fade flex h-full flex-col overflow-hidden bg-[var(--foreground-color)]">
                 <div className="flex h-[56px] shrink-0 items-center justify-between border-b border-[var(--border-color)] px-3">
                   <span className="text-[15px] font-semibold text-[var(--heading-color)]">
@@ -709,6 +1082,8 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                       setAddClassOpen(false);
                       setAddFiltersOpen(false);
                       setCardMenuId(null);
+                      setPinnedPreviewCourseId(null);
+                      setHoveredPreviewCourse(null);
                     }}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-[var(--border-color)] text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] cursor-pointer"
                   >
@@ -747,7 +1122,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                           onChange={(e) =>
                             setAddFilters((p) => ({ ...p, search: e.target.value }))
                           }
-                          placeholder={`Search ${schedule?.semester ?? "Spring 2027"} classes...`}
+                          placeholder={`Search ${schedule?.semester ?? "Fall 2026"} classes (e.g. CSC 3150)...`}
                           className="h-full w-full min-w-0 border-none bg-transparent text-[14px] text-[var(--heading-color)] outline-none placeholder:text-[var(--paragraph-color)]"
                         />
                         <button
@@ -771,7 +1146,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                           type="button"
                           disabled={!addFilters.search.trim()}
                           onClick={() =>
-                            setToast(
+                            showToast(
                               `Showing ${addCatalogCourses.length} matching classes`
                             )
                           }
@@ -790,6 +1165,10 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                         <FilterIcon size={14} />
                         <span>Open Filters</span>
                       </button>
+
+                      <p className="m-0 text-[11px] text-[var(--label-color)]">
+                        Hover to ghost-preview on your week · Click to preview or compare alternatives
+                      </p>
                     </div>
 
                     <div className="bt-no-scrollbar flex-1 min-h-0 overflow-y-auto px-3 pb-6 flex flex-col gap-2.5">
@@ -797,11 +1176,17 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                         const added = Boolean(
                           schedule?.classes.some((c) => c.courseId === course.id)
                         );
+                        const isPinned = pinnedPreviewCourseId === course.id;
                         const letter = getLetterGrade(course.allTimeAverageGrade);
                         const pct = getEnrollmentPercent(
                           course.enrolledCount,
                           course.maxEnroll
                         );
+                        const seats = getSeatSummary(course, null, releasedSeats);
+                        const conflicts = schedule
+                          ? detectScheduleConflicts(schedule, course, null, true)
+                          : [];
+                        const firstConflict = conflicts[0] ?? null;
                         const isMenu = cardMenuId === course.id;
 
                         return (
@@ -809,22 +1194,36 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                             key={course.id}
                             role="button"
                             tabIndex={0}
-                            onClick={() => handleToggleCourse(course.id)}
+                            onMouseEnter={() => {
+                              if (!added) setHoveredPreviewCourse(course);
+                            }}
+                            onMouseLeave={() => setHoveredPreviewCourse(null)}
+                            onClick={() => {
+                              if (isPinned) {
+                                setPinnedPreviewCourseId(null);
+                              } else {
+                                setPinnedPreviewCourseId(course.id);
+                              }
+                            }}
                             onKeyDown={(e) => {
                               if (e.key === "Enter" || e.key === " ") {
                                 e.preventDefault();
-                                handleToggleCourse(course.id);
+                                setPinnedPreviewCourseId((prev) =>
+                                  prev === course.id ? null : course.id
+                                );
                               }
                             }}
-                            className={`relative rounded-[8px] border p-4 text-left cursor-pointer ${
-                              added
-                                ? "border-[var(--blue-500)] bg-[color-mix(in_srgb,var(--blue-500)_6%,var(--foreground-color))]"
-                                : "border-[var(--border-color)] bg-[var(--foreground-color)] hover:bg-[var(--button-hover-color)]"
+                            className={`relative rounded-[8px] border p-3.5 text-left cursor-pointer transition-colors ${
+                              isPinned
+                                ? "border-[var(--blue-500)] border-dashed bg-[color-mix(in_srgb,var(--blue-500)_8%,var(--foreground-color))]"
+                                : added
+                                  ? "border-[var(--blue-500)] bg-[color-mix(in_srgb,var(--blue-500)_6%,var(--foreground-color))]"
+                                  : "border-[var(--border-color)] bg-[var(--foreground-color)] hover:bg-[var(--button-hover-color)]"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0 flex-1">
-                                <div className="bt-course-heading mb-1 flex items-baseline gap-1.5 text-[15px] leading-none">
+                                <div className="bt-course-heading mb-1 flex flex-wrap items-baseline gap-1.5 text-[15px] leading-none">
                                   <span className="font-[660] text-[var(--heading-color)]">
                                     {course.subject} {course.courseNumber}
                                   </span>
@@ -832,8 +1231,13 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                                     {formatSectionBadge(course.number)}
                                   </span>
                                   {added && (
-                                    <span className="ml-1 inline-flex items-center gap-0.5 rounded bg-[var(--blue-500-20)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--blue-500)]">
-                                      <CheckIcon size={10} /> Added
+                                    <span className="inline-flex items-center gap-0.5 rounded bg-[var(--blue-500-20)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--blue-500)]">
+                                      <CheckIcon size={10} /> In my plan
+                                    </span>
+                                  )}
+                                  {isPinned && !added && (
+                                    <span className="inline-flex items-center gap-0.5 rounded border border-dashed border-[var(--blue-500)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--blue-500)]">
+                                      Preview
                                     </span>
                                   )}
                                 </div>
@@ -868,7 +1272,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                                   </button>
                                   {isMenu && (
                                     <div
-                                      className="bt-anim-dropdown-down absolute right-0 top-[calc(100%+4px)] z-[40] min-w-[148px] rounded-[6px] border border-[var(--border-color)] bg-[var(--foreground-color)] p-1"
+                                      className="bt-anim-dropdown-down absolute right-0 top-[calc(100%+4px)] z-[40] min-w-[164px] rounded-[6px] border border-[var(--border-color)] bg-[var(--foreground-color)] p-1"
                                       style={{ boxShadow: "var(--menu-shadow)" }}
                                     >
                                       <button
@@ -881,7 +1285,29 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                                       >
                                         {added
                                           ? "Remove from schedule"
-                                          : "Add to schedule"}
+                                          : "Use this section"}
+                                      </button>
+                                      {hasSiblingSections(course) && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setCardMenuId(null);
+                                            setAlternativesTarget(course);
+                                          }}
+                                          className="w-full rounded-[4px] px-3 py-1.5 text-left text-[13px] text-[var(--secondary-color)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+                                        >
+                                          Find alternatives
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setCardMenuId(null);
+                                          handleSaveCourseAsNewOption(course);
+                                        }}
+                                        className="w-full rounded-[4px] px-3 py-1.5 text-left text-[13px] text-[var(--secondary-color)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+                                      >
+                                        Save as option
                                       </button>
                                       <button
                                         type="button"
@@ -900,11 +1326,39 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                               </div>
                             </div>
 
-                            <div className="mt-2.5 flex items-center gap-3 text-[12px] text-[var(--paragraph-color)]">
+                            <div className="mt-1.5 text-[12px] text-[var(--paragraph-color)]">
+                              {formatMeetingTime(course.meetings[0])}
+                            </div>
+
+                            {/* Pre-click Conflict & Seat Badges (C15 / C17) */}
+                            {(firstConflict || seats.isFull || seats.isLowSeats) && !added && (
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                {firstConflict && (
+                                  <span className="inline-flex items-center gap-1 rounded border border-[var(--red-500)]/50 bg-[var(--red-500)]/10 px-1.5 py-0.5 text-[11px] font-medium text-[var(--red-500)]">
+                                    {firstConflict.isLocked && <LockIcon size={10} />}
+                                    <span>
+                                      Overlaps {firstConflict.conflictingCode} ({firstConflict.dayLabel})
+                                    </span>
+                                  </span>
+                                )}
+                                {seats.isFull && (
+                                  <span className="inline-flex rounded bg-[var(--button-hover-color)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--paragraph-color)]">
+                                    {seats.label}
+                                  </span>
+                                )}
+                                {seats.isLowSeats && (
+                                  <span className="inline-flex rounded bg-[var(--amber-500)]/15 px-1.5 py-0.5 text-[11px] font-medium text-[var(--amber-500)]">
+                                    {seats.label}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            <div className="mt-2 flex items-center gap-3 text-[12px] text-[var(--paragraph-color)]">
                               <span
                                 className={`font-medium ${getEnrollmentColorClass(pct)}`}
                               >
-                                {pct}% enrolled
+                                {seats.isFull ? "Full" : `${seats.openSeats} open`} ({pct}%)
                               </span>
                               <span>
                                 {formatUnits(course.unitsMin, course.unitsMax)}
@@ -927,17 +1381,124 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
           </div>
         </aside>
 
-        {/* Right Main View: Weekly Schedule Grid OR Monthly Calendar Grid with directional slide */}
-        <div className="relative flex-1 min-w-0 h-full overflow-hidden">
+        {/* Right Main View: Preview Status Bar + Weekly Schedule Grid OR Monthly Calendar Grid */}
+        <div className="relative flex flex-1 flex-col min-w-0 h-full overflow-hidden">
+          {/* Slim Preview Status Bar when a section is pinned for preview (C03 / C12 / §2.2 #6) */}
+          {pinnedPreviewCourse && schedule && (
+            <div
+              role="region"
+              aria-label="Previewing section actions"
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--blue-500)]/30 bg-[color-mix(in_srgb,var(--blue-500)_10%,var(--foreground-color))] px-4 py-2 text-[13px]"
+            >
+              <div className="min-w-0 flex-1">
+                <span className="font-semibold text-[var(--heading-color)]">
+                  Previewing {pinnedPreviewCourse.subject} {pinnedPreviewCourse.courseNumber}{" "}
+                  {formatSectionBadge(pinnedPreviewCourse.number)}
+                </span>{" "}
+                <span className="text-[var(--paragraph-color)]">· not in your plan</span>
+                {pinnedHasLockedConflict && pinnedPreviewConflicts[0] && (
+                  <div
+                    id="pp-preview-disable-reason"
+                    className="mt-0.5 text-[12px] font-medium text-[var(--red-500)]"
+                  >
+                    {pinnedPreviewConflicts[0].summary}. Choose an alternative section instead.
+                  </div>
+                )}
+                {!pinnedHasLockedConflict && pinnedSeats?.isFull && (
+                  <div
+                    id="pp-preview-disable-reason"
+                    className="mt-0.5 text-[12px] font-medium text-[var(--amber-500)]"
+                  >
+                    {pinnedSeats.label}. Open Find alternatives to view open sections or waitlist rules.
+                  </div>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                {hasSiblingSections(pinnedPreviewCourse) && (
+                  <button
+                    type="button"
+                    onClick={() => setAlternativesTarget(pinnedPreviewCourse)}
+                    className={`inline-flex h-7 items-center rounded-[4px] px-2.5 text-[12px] font-medium cursor-pointer ${
+                      pinnedHasLockedConflict || pinnedSeats?.isFull
+                        ? "bg-[var(--blue-500)] text-white hover:bg-[var(--blue-hover)]"
+                        : "border border-[var(--border-color)] bg-[var(--foreground-color)] text-[var(--heading-color)] hover:bg-[var(--button-hover-color)]"
+                    }`}
+                  >
+                    Find alternative sections
+                  </button>
+                )}
+
+                {!pinnedHasLockedConflict && (
+                  <button
+                    type="button"
+                    onClick={() => handleSaveCourseAsNewOption(pinnedPreviewCourse)}
+                    className="inline-flex h-7 items-center rounded-[4px] border border-[var(--border-color)] bg-[var(--foreground-color)] px-2.5 text-[12px] font-medium text-[var(--heading-color)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+                  >
+                    Save as option
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={pinnedHasLockedConflict || Boolean(pinnedSeats?.isFull)}
+                  aria-describedby={
+                    pinnedHasLockedConflict || pinnedSeats?.isFull
+                      ? "pp-preview-disable-reason"
+                      : undefined
+                  }
+                  onClick={() => handleRequestUseSection(pinnedPreviewCourse)}
+                  className="inline-flex h-7 items-center rounded-[4px] bg-[var(--blue-500)] px-2.5 text-[12px] font-medium text-white hover:bg-[var(--blue-hover)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Use this section
+                </button>
+
+                <button
+                  type="button"
+                  aria-label="Close preview"
+                  onClick={() => setPinnedPreviewCourseId(null)}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[var(--border-color)] bg-[var(--foreground-color)] text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+                >
+                  <CloseIcon size={12} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* One-time First-Preview Coach-Mark (C26) */}
+          {activePreviewCourse && !previewTipSeen && (
+            <div
+              role="note"
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-color)] bg-[var(--foreground-color)] px-4 py-2 text-[12px] text-[var(--secondary-color)]"
+            >
+              <div className="flex items-center gap-2">
+                <InfoCircleIcon size={14} className="shrink-0 text-[var(--blue-500)]" />
+                <span>
+                  <strong>Tip:</strong> Dashed preview blocks do not change your plan. Click{" "}
+                  <strong>Use this section</strong> to review before updating, or press{" "}
+                  <code>Esc</code> to dismiss.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleDismissPreviewTip}
+                className="inline-flex h-6 shrink-0 items-center rounded-[4px] border border-[var(--border-color)] px-2 text-[12px] font-medium text-[var(--heading-color)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+              >
+                Got it
+              </button>
+            </div>
+          )}
+
           <div
             key={mode}
-            className={`h-full w-full ${
+            className={`flex-1 min-h-0 w-full ${
               mode === "calendar" ? "bt-anim-tab-right" : "bt-anim-tab-left"
             }`}
           >
             {mode === "schedule" ? (
               <WeeklyScheduleGrid
                 schedule={schedule}
+                previewCourse={activePreviewCourse}
                 onSelectCourseId={(cid) => {
                   setDetailCourseId(cid);
                   setDetailTab("overview");
@@ -948,24 +1509,32 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
             ) : null}
           </div>
 
-          {/* Dimmed backdrop when Add Class sidebar is open (matches step_282_shot_1) */}
-          {addClassOpen && (
-            <div
-              onClick={() => setAddClassOpen(false)}
-              className="bt-anim-fade absolute inset-0 z-[15] bg-[var(--background-color)]/80 cursor-pointer"
+          {/* Alternatives & Swap Drawer (leaves left grid visible for live hover preview — C19) */}
+          {alternativesTarget && schedule && (
+            <AlternativesDrawer
+              schedule={schedule}
+              targetCourse={alternativesTarget}
+              releasedSeats={releasedSeats}
+              onHoverCourse={setHoveredPreviewCourse}
+              onAcceptSection={handleAcceptCourseIntoPlan}
+              onSaveAsOption={handleSaveCourseAsNewOption}
+              onSimulateSeatRelease={handleSimulateSeatRelease}
+              onClose={() => setAlternativesTarget(null)}
             />
           )}
         </div>
 
-        {/* 640px Right Slide-Over Course Detail Drawer ("See details", matches step_301_shot_1) */}
+        {/* Preserved 640px Right Slide-Over Course Detail Drawer ("See details") */}
         {detailCourse && detailData && (
           <div
             className="bt-anim-fade fixed inset-0 z-[1150] flex justify-end bg-[var(--background-color)]/70"
             onClick={() => setDetailCourseId(null)}
           >
             <div
+              ref={detailDrawerRef}
+              tabIndex={-1}
               onClick={(e) => e.stopPropagation()}
-              className="bt-anim-drawer-right relative flex h-full w-full max-w-[640px] flex-col border-l border-[var(--border-color)] bg-[var(--foreground-color)] shadow-2xl"
+              className="bt-anim-drawer-right relative flex h-full w-full max-w-[640px] flex-col border-l border-[var(--border-color)] bg-[var(--foreground-color)] shadow-2xl outline-none"
             >
               <div className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border-color)] px-5">
                 <span className="text-[14px] font-medium text-[var(--paragraph-color)]">
@@ -1003,7 +1572,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                   onToggleBookmark={() => {
                     const res = toggleBookmarkId(detailCourse.id);
                     setBookmarkedIds(new Set(res.ids));
-                    setToast(
+                    showToast(
                       res.bookmarked
                         ? `Bookmarked ${detailCourse.subject} ${detailCourse.courseNumber}`
                         : `Removed ${detailCourse.subject} ${detailCourse.courseNumber} from bookmarks`
@@ -1012,16 +1581,18 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
                   onToggleNotify={() => {
                     const res = toggleAlertId(detailCourse.id);
                     setAlertIds(new Set(res.ids));
-                    setToast(
+                    showToast(
                       res.notifying
                         ? `Seat alerts enabled for ${detailCourse.subject} ${detailCourse.courseNumber}`
                         : `Seat alerts disabled for ${detailCourse.subject} ${detailCourse.courseNumber}`
                     );
                   }}
                   onToggleSchedule={() => handleToggleCourse(detailCourse.id)}
-                  onCopyLink={() => setToast("Opened Berkeley Catalog")}
-                  onRequireSignIn={(msg) => setToast(msg)}
-                  onSuggestEdit={() => setToast("Edit suggestions require Berkeleytime account")}
+                  onCopyLink={() => showToast("Opened Simulated CUHK-SZ SIS")}
+                  onRequireSignIn={(msg) => showToast(msg)}
+                  onSuggestEdit={() =>
+                    showToast("Course data feedback is simulated in this prototype")
+                  }
                 />
               </div>
             </div>
@@ -1038,8 +1609,10 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
           onClick={() => setRenameOpen(false)}
         >
           <div
+            ref={renameDialogRef}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            className="bt-anim-jump-in w-full max-w-[440px] rounded-[8px] border border-[var(--border-color)] bg-[var(--foreground-color)]"
+            className="bt-anim-jump-in w-full max-w-[440px] rounded-[8px] border border-[var(--border-color)] bg-[var(--foreground-color)] outline-none"
             style={{ boxShadow: "var(--tooltip-shadow)" }}
           >
             <div className="flex items-center justify-between border-b border-[var(--border-color)] px-5 py-4">
@@ -1099,7 +1672,7 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
       {generateOpen && (
         <GenerateModal
           onClose={() => setGenerateOpen(false)}
-          onGenerate={(msg) => setToast(msg)}
+          onGenerate={(msg) => showToast(msg)}
         />
       )}
 
@@ -1115,16 +1688,167 @@ export function ScheduleEditorClient({ scheduleId }: ScheduleEditorClientProps) 
         <ShareScheduleModal
           scheduleId={schedule.id}
           onClose={() => setShareOpen(false)}
-          onCopied={() => setToast("Copied schedule link to clipboard")}
+          onCopied={() => showToast("Copied schedule link to clipboard")}
         />
       )}
 
+      {/* Review & Accept Dialog before updating plan from Preview (V4 Rules #1/#2 & C12) */}
+      {reviewSectionCourse && schedule && (() => {
+        const reviewDetail = getCourseDetail(reviewSectionCourse);
+        const reviewSeats = getSeatSummary(reviewSectionCourse, reviewDetail, releasedSeats);
+        const reviewTradeoff = computeTradeoffLine(schedule, reviewSectionCourse);
+        const reviewSisWindow = getSisWindow(schedule.semester);
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pp-review-section-title"
+            className="bt-anim-fade fixed inset-0 z-[1250] flex items-center justify-center bg-[var(--background-color)]/90 p-4"
+            onClick={() => setReviewSectionCourse(null)}
+          >
+            <div
+              ref={reviewDialogRef}
+              tabIndex={-1}
+              onClick={(e) => e.stopPropagation()}
+              className="bt-anim-jump-in w-full max-w-[480px] rounded-[8px] border border-[var(--border-color)] bg-[var(--foreground-color)] outline-none"
+              style={{ boxShadow: "var(--tooltip-shadow)" }}
+            >
+              <div className="flex items-start justify-between border-b border-[var(--border-color)] px-5 py-4">
+                <div>
+                  <h2
+                    id="pp-review-section-title"
+                    className="m-0 text-[16px] font-semibold text-[var(--heading-color)]"
+                  >
+                    Review {reviewSectionCourse.subject} {reviewSectionCourse.courseNumber}{" "}
+                    {formatSectionBadge(reviewSectionCourse.number)}
+                  </h2>
+                  <p className="mt-1 mb-0 text-[13px] text-[var(--paragraph-color)]">
+                    {reviewSectionCourse.title} · {schedule.name}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Back to preview"
+                  onClick={() => setReviewSectionCourse(null)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-[var(--border-color)] text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+                >
+                  <CloseIcon size={14} />
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-3 px-5 py-4 text-[13px] text-[var(--secondary-color)]">
+                <div className="rounded-[6px] border border-[var(--border-color)] bg-[var(--background-color)] p-3.5 text-[12px] flex flex-col gap-1.5">
+                  <div>
+                    <strong className="text-[var(--heading-color)]">Meeting:</strong>{" "}
+                    {formatMeetingTime(reviewDetail.primaryMeetings[0])} ·{" "}
+                    {formatLocationName(reviewDetail.primaryMeetings[0]?.location)}
+                  </div>
+                  <div>
+                    <strong className="text-[var(--heading-color)]">Time trade-off:</strong>{" "}
+                    {reviewTradeoff.costLine}
+                  </div>
+                  <div>
+                    <strong className="text-[var(--heading-color)]">Eligibility:</strong>{" "}
+                    No overlap with locked classes · {reviewSeats.label}
+                  </div>
+                </div>
+
+                {reviewSeats.isLowSeats && (
+                  <div className="rounded-[6px] border border-[var(--amber-500)]/40 bg-[var(--amber-500)]/10 px-3 py-2.5 text-[12px] font-medium text-[var(--amber-500)]">
+                    Only {reviewSeats.openSeats} seat{reviewSeats.openSeats === 1 ? "" : "s"} left
+                    — register promptly when your SIS window opens ({reviewSisWindow.opens}).
+                  </div>
+                )}
+
+                <div className="flex items-start gap-2 rounded-[6px] border border-[var(--blue-500)]/30 bg-[var(--blue-500-20)]/35 px-3 py-2.5 text-[12px]">
+                  <InfoCircleIcon size={15} className="mt-0.5 shrink-0 text-[var(--blue-500)]" />
+                  <span>
+                    This updates your planning timetable only (with 10 s Undo &amp; Restore). You
+                    still need to register in CUHK-SZ SIS during{" "}
+                    <strong>{reviewSisWindow.window}</strong> (sample).
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-color)] px-5 py-3.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSaveCourseAsNewOption(reviewSectionCourse);
+                    setReviewSectionCourse(null);
+                  }}
+                  className="inline-flex h-8 items-center rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--heading-color)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+                >
+                  Save as option
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReviewSectionCourse(null)}
+                    className="inline-flex h-8 items-center rounded-[4px] border border-[var(--border-color)] px-3 text-[13px] font-medium text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] cursor-pointer"
+                  >
+                    Back (Esc)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = reviewSectionCourse;
+                      setReviewSectionCourse(null);
+                      handleAcceptCourseIntoPlan(target);
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-[var(--blue-500)] px-3.5 text-[13px] font-medium text-white hover:bg-[var(--blue-hover)] cursor-pointer"
+                  >
+                    <CheckIcon size={14} />
+                    <span>Accept and update plan</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {setupModalOpen && schedule && (
+        <TermSetupModal
+          schedule={schedule}
+          onApply={handleApplyTermSetup}
+          onClose={() => setSetupModalOpen(false)}
+        />
+      )}
+
+      {sisModalOpen && schedule && (
+        <SisHandoffModal
+          schedule={schedule}
+          onClose={() => setSisModalOpen(false)}
+          onNotify={(msg) => showToast(msg)}
+        />
+      )}
+
+      {/* 10s Undo Toast (pauses on hover, aria-live polite — C08 / C30) */}
       {toast && (
         <div
           role="status"
-          className="bt-anim-toast fixed right-5 bottom-5 z-[1300] rounded-[6px] border border-[var(--border-color)] bg-[var(--foreground-color)] px-4 py-2.5 text-[13px] font-medium text-[var(--heading-color)] shadow-lg"
+          aria-live="polite"
+          onMouseEnter={() => setToastPaused(true)}
+          onMouseLeave={() => setToastPaused(false)}
+          className="bt-anim-toast fixed right-5 bottom-5 z-[1300] flex items-center gap-3 rounded-[6px] border border-[var(--border-color)] bg-[var(--foreground-color)] px-4 py-2.5 text-[13px] font-medium text-[var(--heading-color)] shadow-lg"
         >
-          {toast}
+          <span>{toast.msg}</span>
+          {toast.undoable && (
+            <button
+              type="button"
+              onClick={() => {
+                if (toast.onUndoAction) {
+                  toast.onUndoAction();
+                } else {
+                  handleUndo();
+                }
+              }}
+              className="rounded-[4px] bg-[var(--blue-500)] px-2.5 py-1 text-[12px] font-medium text-white hover:bg-[var(--blue-hover)] cursor-pointer"
+            >
+              Undo
+            </button>
+          )}
         </div>
       )}
     </div>
