@@ -11,9 +11,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Berkeleytime",
+  title: "PlanPlayground · CUHK-SZ Course Planning Workspace",
   description:
-    "Berkeley's online course discovery platform. Berkeleytime is a platform built, maintained, and run by students, just like you. We work hard to simplify and improve the course discovery experience.",
+    "PlanPlayground (CSC4130 Team 4) helps CUHK-SZ undergraduates preview course sections on their real weekly timetable, resolve overlaps with locked compulsory classes, compare options, and prepare for SIS registration.",
   icons: {
     icon: "/sites/berkeleytime/favicon.png",
     apple: "/sites/berkeleytime/favicon.png",
@@ -26,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`}>
+    <html lang="en" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <body
         data-theme="light"
         className="h-full overflow-hidden bg-[var(--background-color)] text-[var(--heading-color)] font-sans"

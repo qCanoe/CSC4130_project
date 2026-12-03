@@ -10,47 +10,89 @@ interface LocationHoverCardProps {
 }
 
 const BUILDING_MAPS: Record<string, { label: string; mapsUrl: string; pinX: number; pinY: number }> = {
-  "Wheeler Hall": {
-    label: "Wheeler Hall",
-    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Wheeler+Hall+UC+Berkeley",
-    pinX: 155,
+  "Teaching Building A": {
+    label: "Teaching Building A (TA)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Teaching+Building+A",
+    pinX: 118,
     pinY: 96,
   },
-  "Dwinelle Hall": {
-    label: "Dwinelle Hall",
-    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Dwinelle+Hall+UC+Berkeley",
-    pinX: 132,
-    pinY: 102,
+  "Teaching Building B": {
+    label: "Teaching Building B (TB)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Teaching+Building+B",
+    pinX: 146,
+    pinY: 88,
   },
-  "Pimentel Hall": {
-    label: "Pimentel Hall",
-    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Pimentel+Hall+UC+Berkeley",
-    pinX: 192,
-    pinY: 74,
+  "Teaching Building C": {
+    label: "Teaching Building C (TC)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Teaching+Building+C",
+    pinX: 174,
+    pinY: 94,
   },
-  "Soda Hall": {
-    label: "Soda Hall",
-    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Soda+Hall+UC+Berkeley",
-    pinX: 182,
-    pinY: 56,
-  },
-  "Evans Hall": {
-    label: "Evans Hall",
-    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Evans+Hall+UC+Berkeley",
-    pinX: 176,
+  "Teaching Building D": {
+    label: "Teaching Building D (TD)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Teaching+Building+D",
+    pinX: 196,
     pinY: 78,
   },
-  "Valley Life Sciences Building": {
-    label: "Valley Life Sciences Building",
-    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Valley+Life+Sciences+Building+UC+Berkeley",
-    pinX: 112,
-    pinY: 92,
+  "Zhi Xin Building": {
+    label: "Zhi Xin Building (ZX)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Zhi+Xin+Building",
+    pinX: 155,
+    pinY: 118,
   },
-  "Social Sciences Building": {
-    label: "Social Sciences Building",
-    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Social+Sciences+Building+UC+Berkeley",
-    pinX: 168,
+  "Teaching Complex A": {
+    label: "Teaching Complex A (TxA)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Teaching+Complex",
+    pinX: 102,
     pinY: 112,
+  },
+  "Teaching Complex B": {
+    label: "Teaching Complex B (TxB)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Teaching+Complex",
+    pinX: 128,
+    pinY: 118,
+  },
+  "Research Building A": {
+    label: "Research Building A (RA)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Research+Building",
+    pinX: 184,
+    pinY: 56,
+  },
+  "Research Building B": {
+    label: "Research Building B (RB)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Research+Building",
+    pinX: 212,
+    pinY: 62,
+  },
+  "Daoyuan Building": {
+    label: "Daoyuan Building (DY)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Daoyuan+Building",
+    pinX: 132,
+    pinY: 64,
+  },
+  "University Library": {
+    label: "University Library (LIB)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Library",
+    pinX: 156,
+    pinY: 78,
+  },
+  "School of Medicine Building": {
+    label: "School of Medicine Building (MED)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+School+of+Medicine",
+    pinX: 242,
+    pinY: 88,
+  },
+  "Conservatory of Music": {
+    label: "Conservatory of Music (MUS)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+School+of+Music",
+    pinX: 68,
+    pinY: 102,
+  },
+  "Sports Complex": {
+    label: "Sports Complex (SC)",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=The+Chinese+University+of+Hong+Kong+Shenzhen+Sports+Complex",
+    pinX: 84,
+    pinY: 142,
   },
 };
 
@@ -61,7 +103,7 @@ function resolveBuilding(location: string) {
   if (match) return BUILDING_MAPS[match];
   return {
     label: location,
-    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${location} UC Berkeley`)}`,
+    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${location} CUHK Shenzhen`)}`,
     pinX: 155,
     pinY: 92,
   };
@@ -177,7 +219,7 @@ export function LocationHoverCard({ location, className = "" }: LocationHoverCar
               onClick={() => setShowAttrib((v) => !v)}
               className="absolute right-2.5 bottom-2.5 inline-flex h-5 items-center gap-1 rounded-full bg-[var(--foreground-color)]/90 px-1.5 text-[10px] text-[var(--paragraph-color)] shadow-xs hover:text-[var(--heading-color)] cursor-pointer"
             >
-              {showAttrib && <span className="pr-0.5">UC Berkeley Campus Map</span>}
+              {showAttrib && <span className="pr-0.5">CUHK-SZ Campus Map</span>}
               <InfoCircleIcon size={12} />
             </button>
           </div>

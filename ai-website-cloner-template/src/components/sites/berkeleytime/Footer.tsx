@@ -9,26 +9,18 @@ interface FooterProps {
   onChangeTheme: (next: ThemePreference) => void;
 }
 
-const SOCIAL_LINKS = [
-  { label: "Instagram", href: "https://www.instagram.com/berkeleytime/" },
-  { label: "Discord", href: "https://discord.gg/berkeleytime" },
-  { label: "GitHub", href: "https://github.com/asuc-octo/berkeleytime" },
-] as const;
-
 const OFFERING_LINKS = [
-  { label: "Courses", href: "/catalog", local: true },
-  { label: "Curated Classes", href: "https://berkeleytime.com/curated", local: false },
-  { label: "Scheduler", href: "/schedules", local: true },
-  { label: "Gradtrak", href: "/gradtrak/dashboard", local: true },
-  { label: "Grades", href: "/grades", local: true },
-  { label: "Enrollment", href: "/enrollment", local: true },
+  { label: "Catalog", href: "/catalog" },
+  { label: "Scheduler", href: "/schedules" },
+  { label: "GradTrak", href: "/gradtrak/dashboard" },
+  { label: "Grades", href: "/grades" },
+  { label: "Enrollment", href: "/enrollment" },
 ] as const;
 
-const ABOUT_LINKS = [
-  { label: "Our Team", href: "https://berkeleytime.com/about" },
-  { label: "OCTO", href: "https://octo.asuc.org/" },
-  { label: "Privacy Policy", href: "https://berkeleytime.com/legal/privacy" },
-  { label: "Terms of Service", href: "https://berkeleytime.com/legal/terms" },
+const PLANNING_LINKS = [
+  { label: "Fall 2026 · My Plan", href: "/schedules/fall-2026-main" },
+  { label: "Compare Options", href: "/schedules/fall-2026-main/compare" },
+  { label: "Simulated SIS Portal", href: "/sis" },
 ] as const;
 
 export function Footer({ theme, onChangeTheme }: FooterProps) {
@@ -43,85 +35,52 @@ export function Footer({ theme, onChangeTheme }: FooterProps) {
               href="/catalog"
               className="bt-brand-wordmark w-fit text-[var(--heading-color)] no-underline transition-opacity hover:opacity-80"
             >
-              Berkeleytime
+              PlanPlayground
             </Link>
             <p className="mt-2 mb-0 text-[14px] text-[var(--paragraph-color)]">
-              An ASUC OCTO project
+              CSC4130 Human-Machine Interaction · Team 4 (CUHK-SZ)
             </p>
-            <a
-              href="https://berkeleytime.instatus.com"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/sis"
               className="mt-4 inline-flex h-8 w-fit items-center gap-1.5 rounded-[8px] bg-[var(--button-hover-color)] px-2.5 text-[14px] font-medium text-[var(--paragraph-color)] no-underline hover:text-[var(--heading-color)]"
             >
               <span
                 aria-hidden="true"
                 className="h-2 w-2 rounded-full bg-[var(--green-500)]"
               />
-              <span>All systems operational</span>
-            </a>
+              <span>Planning tool · Simulated Fall 2026 SIS data</span>
+            </Link>
           </div>
 
-          {/* Right 3 Columns */}
+          {/* Right Columns */}
           <div className="flex flex-wrap gap-12 md:gap-16">
             <div className="flex flex-col gap-3">
               <div className="text-[14px] font-medium text-[var(--heading-color)]">
-                Socials
+                Workspace
               </div>
-              {SOCIAL_LINKS.map((item) => (
-                <a
+              {OFFERING_LINKS.map((item) => (
+                <Link
                   key={item.label}
                   href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="whitespace-nowrap text-[14px] text-[var(--paragraph-color)] no-underline hover:text-[var(--heading-color)]"
                 >
                   {item.label}
-                </a>
+                </Link>
               ))}
             </div>
 
             <div className="flex flex-col gap-3">
               <div className="text-[14px] font-medium text-[var(--heading-color)]">
-                Offerings
+                Quick Flows
               </div>
-              {OFFERING_LINKS.map((item) =>
-                item.local ? (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    className="whitespace-nowrap text-[14px] text-[var(--paragraph-color)] no-underline hover:text-[var(--heading-color)]"
-                  >
-                    {item.label}
-                  </Link>
-                ) : (
-                  <a
-                    key={item.label}
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="whitespace-nowrap text-[14px] text-[var(--paragraph-color)] no-underline hover:text-[var(--heading-color)]"
-                  >
-                    {item.label}
-                  </a>
-                )
-              )}
-            </div>
-
-            <div className="flex flex-col gap-3">
-              <div className="text-[14px] font-medium text-[var(--heading-color)]">
-                About Us
-              </div>
-              {ABOUT_LINKS.map((item) => (
-                <a
+              {PLANNING_LINKS.map((item) => (
+                <Link
                   key={item.label}
                   href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="whitespace-nowrap text-[14px] text-[var(--paragraph-color)] no-underline hover:text-[var(--heading-color)]"
                 >
                   {item.label}
-                </a>
+                </Link>
               ))}
             </div>
           </div>
@@ -129,7 +88,7 @@ export function Footer({ theme, onChangeTheme }: FooterProps) {
 
         {/* Bottom Copyright & 3-Icon Theme Switcher */}
         <div className="flex items-center justify-between py-6 text-[14px] text-[var(--paragraph-color)]">
-          <span>© 2026, Berkeleytime.</span>
+          <span>© 2026 PlanPlayground · CUHK-SZ CSC4130 Team 4.</span>
 
           <div
             role="tablist"

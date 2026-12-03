@@ -168,6 +168,36 @@ body {
   overflow: hidden;
   font-family: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--blue-500) 20%, transparent);
+  color: var(--heading-color);
+}
+
+input,
+textarea {
+  caret-color: var(--blue-500);
+}
+
+a {
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+:where(button, a, input, select, textarea, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--blue-500);
+  outline-offset: 2px;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 .bt-brand-wordmark {
@@ -181,6 +211,8 @@ body {
 
 .bt-course-heading {
   font-feature-settings: "cv05" on, "cv13" on, "ss07" on, "cv12" on, "cv06" on;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.012em;
 }
 
 .bt-no-scrollbar {
@@ -537,6 +569,267 @@ body {
   opacity: 1;
 }
 
+@keyframes ppCourseEnterDown {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ppCourseEnterUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0);
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ppCourseEnterFade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+    filter: blur(2.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ppCourseExitUp {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+    filter: blur(3px);
+  }
+}
+
+@keyframes ppCourseExitDown {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+    filter: blur(3px);
+  }
+}
+
+@keyframes ppCourseExitFade {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -5px, 0);
+    filter: blur(2.5px);
+  }
+}
+
+@keyframes ppTabGlideRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ppTabGlideLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ppPanelSlideLeft {
+  from {
+    opacity: 0.72;
+    transform: translate3d(-10px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ppPanelSlideRight {
+  from {
+    opacity: 0.72;
+    transform: translate3d(10px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ppReducedFade {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.pp-anim-course-down {
+  animation: ppCourseEnterDown 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.pp-anim-course-up {
+  animation: ppCourseEnterUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.pp-anim-course-fade {
+  animation: ppCourseEnterFade 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+/* Outgoing ghost cross-dissolve layer during course switch */
+.pp-course-exit-up {
+  animation: ppCourseExitUp 0.18s cubic-bezier(0.4, 0, 1, 1) forwards;
+  will-change: transform, opacity, filter;
+}
+
+.pp-course-exit-down {
+  animation: ppCourseExitDown 0.18s cubic-bezier(0.4, 0, 1, 1) forwards;
+  will-change: transform, opacity, filter;
+}
+
+.pp-course-exit-fade {
+  animation: ppCourseExitFade 0.17s cubic-bezier(0.4, 0, 1, 1) forwards;
+  will-change: transform, opacity, filter;
+}
+
+.pp-course-ghost-mask {
+  mask-image: linear-gradient(to bottom, #000 76%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 76%, transparent 100%);
+}
+
+/* Layered header cascade (title -> subtitle -> metrics) */
+.pp-header-cascade-down > * {
+  animation: ppCourseEnterDown 0.33s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pp-header-cascade-up > * {
+  animation: ppCourseEnterUp 0.33s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pp-header-cascade-fade > * {
+  animation: ppCourseEnterFade 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pp-header-cascade-down > :nth-child(2),
+.pp-header-cascade-up > :nth-child(2),
+.pp-header-cascade-fade > :nth-child(2) {
+  animation-delay: 26ms;
+}
+
+.pp-header-cascade-down > :nth-child(3),
+.pp-header-cascade-up > :nth-child(3),
+.pp-header-cascade-fade > :nth-child(3) {
+  animation-delay: 52ms;
+}
+
+/* Layered body cascade (each detail section settles softly in sequence) */
+.pp-body-cascade-down > * {
+  animation: ppCourseEnterDown 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pp-body-cascade-up > * {
+  animation: ppCourseEnterUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pp-body-cascade-fade > * {
+  animation: ppCourseEnterFade 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pp-body-cascade-down > :nth-child(1),
+.pp-body-cascade-up > :nth-child(1),
+.pp-body-cascade-fade > :nth-child(1) {
+  animation-delay: 32ms;
+}
+
+.pp-body-cascade-down > :nth-child(2),
+.pp-body-cascade-up > :nth-child(2),
+.pp-body-cascade-fade > :nth-child(2) {
+  animation-delay: 64ms;
+}
+
+.pp-body-cascade-down > :nth-child(3),
+.pp-body-cascade-up > :nth-child(3),
+.pp-body-cascade-fade > :nth-child(3) {
+  animation-delay: 92ms;
+}
+
+.pp-body-cascade-down > :nth-child(4),
+.pp-body-cascade-up > :nth-child(4),
+.pp-body-cascade-fade > :nth-child(4) {
+  animation-delay: 118ms;
+}
+
+.pp-body-cascade-down > :nth-child(5),
+.pp-body-cascade-up > :nth-child(5),
+.pp-body-cascade-fade > :nth-child(5) {
+  animation-delay: 140ms;
+}
+
+.pp-body-cascade-down > :nth-child(n + 6),
+.pp-body-cascade-up > :nth-child(n + 6),
+.pp-body-cascade-fade > :nth-child(n + 6) {
+  animation-delay: 158ms;
+}
+
+.pp-anim-tab-right {
+  animation: ppTabGlideRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pp-anim-tab-left {
+  animation: ppTabGlideLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pp-anim-panel-left {
+  animation: ppPanelSlideLeft 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pp-anim-panel-right {
+  animation: ppPanelSlideRight 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bt-anim-fade,
   .bt-anim-tooltip,
@@ -559,7 +852,56 @@ body {
   .bt-anim-toast {
     animation: none !important;
   }
+  .pp-course-exit-up,
+  .pp-course-exit-down,
+  .pp-course-exit-fade {
+    display: none !important;
+  }
+  /* Intentional reduced-motion fallback: zero spatial travel, gentle opacity confirmation */
+  .pp-anim-course-down,
+  .pp-anim-course-up,
+  .pp-anim-course-fade,
+  .pp-header-cascade-down > *,
+  .pp-header-cascade-up > *,
+  .pp-header-cascade-fade > *,
+  .pp-body-cascade-down > *,
+  .pp-body-cascade-up > *,
+  .pp-body-cascade-fade > *,
+  .pp-anim-tab-right,
+  .pp-anim-tab-left,
+  .pp-anim-panel-left,
+  .pp-anim-panel-right {
+    animation: ppReducedFade 0.16s ease-out both !important;
+    animation-delay: 0ms !important;
+    filter: none !important;
+  }
   .bt-accordion-grid {
     transition: none !important;
   }
+  .pp-tab-indicator,
+  .pp-tab-hover-pill {
+    transition: opacity 120ms ease !important;
+  }
+}
+
+/* PlanPlayground additive greyscale-safe block states (C29) */
+.pp-block-preview {
+  border: 2px dashed var(--blue-500);
+  background-color: color-mix(in srgb, var(--blue-500) 12%, var(--foreground-color));
+  color: var(--heading-color);
+}
+
+.pp-block-overlap {
+  box-shadow: 0 0 0 2px var(--red-500);
+}
+
+.pp-block-replaced {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    rgb(255 255 255 / 16%) 5px,
+    rgb(255 255 255 / 16%) 10px
+  );
+  opacity: 0.55;
 }

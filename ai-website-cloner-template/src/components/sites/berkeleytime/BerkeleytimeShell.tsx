@@ -13,10 +13,12 @@ import { usePathname } from "next/navigation";
 import type { ThemePreference } from "@/lib/berkeleytime/types";
 import {
   loadSignedIn,
+  resetAllDemoData,
   saveSignedIn,
   subscribeScheduleSync,
 } from "@/lib/berkeleytime/scheduler-store";
 import { Navbar } from "./Navbar";
+import { HelpModal } from "./HelpModal";
 
 type RouteGroup =
   | "catalog"
@@ -26,6 +28,7 @@ type RouteGroup =
   | "enrollment"
   | "editor"
   | "compare"
+  | "sis"
   | "other";
 
 interface BerkeleytimeShellContextValue {
@@ -35,6 +38,8 @@ interface BerkeleytimeShellContextValue {
   signedIn: boolean;
   signIn: () => void;
   signOut: () => void;
+  openHelp: () => void;
+  resetDemo: () => void;
 }
 
 const BerkeleytimeShellContext = createContext<BerkeleytimeShellContextValue | null>(null);
@@ -55,6 +60,7 @@ function getRouteGroup(pathname: string): RouteGroup {
   if (pathname.startsWith("/gradtrak")) return "gradtrak";
   if (pathname.startsWith("/grades")) return "grades";
   if (pathname.startsWith("/enrollment")) return "enrollment";
+  if (pathname.startsWith("/sis")) return "sis";
   return "other";
 }
 
@@ -64,9 +70,8 @@ export function BerkeleytimeShell({ children }: { children: ReactNode }) {
 
   const [theme, setThemeState] = useState<ThemePreference>("light");
   const [systemDark, setSystemDark] = useState(false);
-  const [signedIn, setSignedIn] = useState<boolean>(() =>
-    pathname.startsWith("/gradtrak")
-  );
+  const [signedIn, setSignedIn] = useState<boolean>(true);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [shellToast, setShellToast] = useState<string | null>(null);
   const transitionClass = "bt-page-fade";
 
@@ -92,13 +97,7 @@ export function BerkeleytimeShell({ children }: { children: ReactNode }) {
         ) {
           setThemeState(storedTheme);
         }
-        const storedAuth = window.localStorage.getItem("bt-demo-auth");
-        if (storedAuth === null && window.location.pathname.startsWith("/gradtrak")) {
-          saveSignedIn(true);
-          setSignedIn(true);
-        } else {
-          setSignedIn(loadSignedIn());
-        }
+        setSignedIn(loadSignedIn());
       } catch {
         // ignore storage errors
       }
@@ -114,6 +113,26 @@ export function BerkeleytimeShell({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Global `?` keyboard shortcut for Help modal (C26)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "?") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      setHelpOpen((v) => !v);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   // Apply resolved theme to body[data-theme]
   useEffect(() => {
     document.body.setAttribute("data-theme", resolvedTheme);
@@ -121,7 +140,7 @@ export function BerkeleytimeShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!shellToast) return;
-    const t = window.setTimeout(() => setShellToast(null), 2400);
+    const t = window.setTimeout(() => setShellToast(null), 2600);
     return () => window.clearTimeout(t);
   }, [shellToast]);
 
@@ -137,13 +156,23 @@ export function BerkeleytimeShell({ children }: { children: ReactNode }) {
   const signIn = useCallback(() => {
     saveSignedIn(true);
     setSignedIn(true);
-    setShellToast("Signed in as Oski (Local Demo)");
+    setShellToast("Signed in as CUHK-SZ Student (Local Demo)");
   }, []);
 
   const signOut = useCallback(() => {
     saveSignedIn(false);
     setSignedIn(false);
     setShellToast("Signed out");
+  }, []);
+
+  const openHelp = useCallback(() => {
+    setHelpOpen(true);
+  }, []);
+
+  const resetDemo = useCallback(() => {
+    resetAllDemoData();
+    setSignedIn(true);
+    setShellToast("Reset sample data to Fall 2026 defaults");
   }, []);
 
   const contextValue = useMemo<BerkeleytimeShellContextValue>(
@@ -154,12 +183,15 @@ export function BerkeleytimeShell({ children }: { children: ReactNode }) {
       signedIn,
       signIn,
       signOut,
+      openHelp,
+      resetDemo,
     }),
-    [theme, resolvedTheme, setTheme, signedIn, signIn, signOut]
+    [theme, resolvedTheme, setTheme, signedIn, signIn, signOut, openHelp, resetDemo]
   );
 
   const hideGlobalNavbar = routeGroup === "editor" || routeGroup === "compare";
-  const isScrollableRoute = routeGroup === "schedules" || routeGroup === "grades";
+  const isScrollableRoute =
+    routeGroup === "schedules" || routeGroup === "grades" || routeGroup === "sis";
 
   return (
     <BerkeleytimeShellContext.Provider value={contextValue}>
@@ -170,6 +202,8 @@ export function BerkeleytimeShell({ children }: { children: ReactNode }) {
             resolvedTheme={resolvedTheme}
             onChangeTheme={setTheme}
             onOpenSignIn={signIn}
+            onOpenHelp={openHelp}
+            onResetDemo={resetDemo}
             signedIn={signedIn}
             onSignOut={signOut}
           />
@@ -186,9 +220,17 @@ export function BerkeleytimeShell({ children }: { children: ReactNode }) {
           {children}
         </div>
 
+        {helpOpen && (
+          <HelpModal
+            onClose={() => setHelpOpen(false)}
+            onResetDemo={resetDemo}
+          />
+        )}
+
         {shellToast && (
           <div
             role="status"
+            aria-live="polite"
             className="bt-anim-toast fixed bottom-5 left-1/2 z-[1400] -translate-x-1/2 rounded-[8px] bg-[var(--heading-color)] px-4 py-2 text-[13px] font-medium text-[var(--foreground-color)] shadow-lg"
           >
             {shellToast}

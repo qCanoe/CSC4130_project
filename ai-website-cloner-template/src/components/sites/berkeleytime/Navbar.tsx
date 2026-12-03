@@ -19,6 +19,8 @@ interface NavbarProps {
   resolvedTheme: "light" | "dark";
   onChangeTheme: (next: ThemePreference) => void;
   onOpenSignIn: () => void;
+  onOpenHelp?: () => void;
+  onResetDemo?: () => void;
   signedIn?: boolean;
   onSignOut?: () => void;
 }
@@ -36,6 +38,8 @@ export function Navbar({
   resolvedTheme,
   onChangeTheme,
   onOpenSignIn,
+  onOpenHelp,
+  onResetDemo,
   signedIn = false,
   onSignOut,
 }: NavbarProps) {
@@ -158,7 +162,7 @@ export function Navbar({
             href="/catalog"
             className="bt-brand-wordmark ml-[10px] text-[var(--heading-color)] transition-opacity hover:opacity-80 no-underline"
           >
-            Berkeleytime
+            PlanPlayground
           </Link>
 
           {/* Desktop Navigation Links (>= 992px) with sliding hover pill & sliding blue underline */}
@@ -227,6 +231,19 @@ export function Navbar({
               {mobileMenuOpen ? <CloseIcon size={16} /> : <MenuIcon size={18} />}
             </button>
 
+            {/* Help button (? shortcut) */}
+            {onOpenHelp && (
+              <button
+                type="button"
+                aria-label="Open help guide"
+                title="Help & shortcuts (?)"
+                onClick={onOpenHelp}
+                className="inline-flex h-8 w-8 items-center justify-center rounded text-[14px] font-semibold text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
+              >
+                ?
+              </button>
+            )}
+
             {/* Theme Switcher Dropdown */}
             <div ref={themeRef} className="relative">
               <button
@@ -274,7 +291,7 @@ export function Navbar({
               )}
             </div>
 
-            {/* Sign in button or Signed-in User Button (matching live blue Mason + user icon) */}
+            {/* Sign in button or Signed-in User Button */}
             {signedIn ? (
               <div ref={profileRef} className="relative">
                 <button
@@ -284,14 +301,14 @@ export function Navbar({
                   onClick={() => setProfileMenuOpen((v) => !v)}
                   className="inline-flex h-8 min-w-[88px] items-center justify-center gap-2 rounded-[4px] bg-[var(--blue-500)] px-3 text-[13px] font-medium leading-none text-white hover:bg-[var(--blue-hover)] active:bg-[var(--blue-700)] cursor-pointer"
                 >
-                  <span>Oski</span>
+                  <span>CUHK-SZ</span>
                   <PersonIcon size={14} />
                 </button>
 
                 {profileMenuOpen && (
                   <div
                     role="menu"
-                    className="bt-anim-dropdown-down absolute right-0 top-[calc(100%+6px)] z-[1000] min-w-[160px] rounded-lg border border-[var(--border-color)] bg-[var(--foreground-color)] p-1"
+                    className="bt-anim-dropdown-down absolute right-0 top-[calc(100%+6px)] z-[1000] min-w-[176px] rounded-lg border border-[var(--border-color)] bg-[var(--foreground-color)] p-1"
                     style={{ boxShadow: "var(--menu-shadow)" }}
                   >
                     <Link
@@ -299,7 +316,7 @@ export function Navbar({
                       onClick={() => setProfileMenuOpen(false)}
                       className="flex w-full items-center rounded-[6px] px-3 py-1.5 text-[14px] text-[var(--paragraph-color)] no-underline hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)]"
                     >
-                      Account
+                      My Schedules
                     </Link>
                     <Link
                       href="/gradtrak/dashboard?bookmarks=1"
@@ -308,24 +325,26 @@ export function Navbar({
                     >
                       Bookmarks
                     </Link>
-                    <a
-                      href="https://berkeleytime.com/profile/ratings"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <Link
+                      href="/sis"
                       onClick={() => setProfileMenuOpen(false)}
                       className="flex w-full items-center rounded-[6px] px-3 py-1.5 text-[14px] text-[var(--paragraph-color)] no-underline hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)]"
                     >
-                      Ratings
-                    </a>
-                    <a
-                      href="https://berkeleytime.com/profile/support"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="flex w-full items-center rounded-[6px] px-3 py-1.5 text-[14px] text-[var(--paragraph-color)] no-underline hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)]"
-                    >
-                      Support
-                    </a>
+                      Simulated SIS
+                    </Link>
+                    {onResetDemo && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          onResetDemo();
+                        }}
+                        className="flex w-full items-center rounded-[6px] px-3 py-1.5 text-left text-[14px] text-[var(--paragraph-color)] hover:bg-[var(--button-hover-color)] hover:text-[var(--heading-color)] cursor-pointer"
+                      >
+                        Reset Sample Data
+                      </button>
+                    )}
                     {onSignOut && (
                       <button
                         type="button"
