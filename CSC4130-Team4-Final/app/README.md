@@ -1,131 +1,106 @@
-# PlanPlayground: final application
+# PlanPlayground (CUHK-SZ) — Final Application
 
-CSC4130 Human-Machine Interaction · Final Project · Undergraduate Team 4
+**CSC4130 Human-Machine Interaction · Undergraduate Team 4 · Final Project**
 
-PlanPlayground is a desktop web tool for **planning** a course section on your own weekly timetable before **registering** for it in the university's Student Information System (SIS). It never registers anything.
-
-> **Status (30 Nov 2026):** scaffold. This build is the Assignment 2 V4 prototype ported to Vite + TypeScript, with no behaviour changes. Final-project features and fixes are tracked in the [Part 1 plan](#development-plan).
-
-| | |
-|---|---|
-| Live application | _TODO: add the deployed URL_ |
-| Offline copy | `dist-single/index.html` (build it with `npm run build:single`) |
-| Source | this folder (`app/`) |
+PlanPlayground is a desktop web application that helps CUHK-SZ undergraduates **discover courses, preview sections on their real weekly timetable, resolve overlaps with locked compulsory classes, compare schedules side by side, track 4-year graduation progress, and hand off their final selection to CUHK-SZ SIS**. PlanPlayground is strictly a planning tool and never submits real SIS registrations.
 
 ---
 
-## 1. Access and setup
+## 1. Access and Setup
 
-### Option A: use the live link (recommended for reviewers)
+### Prerequisites
+- [Node.js](https://nodejs.org/) 20+ (tested on Node.js 24) and npm.
 
-Open the live application link above in Chrome, Edge or Safari. No account or install is needed.
-
-### Option B: run from source
-
-Requires [Node.js](https://nodejs.org/) 20 or later.
-
+### Run Locally from Source
 ```bash
 npm install
-npm run dev          # http://localhost:5174
+npm run dev
 ```
+Open [http://localhost:3000](http://localhost:3000) in a desktop browser (Chrome, Edge, or Safari). No external login or backend service is required; the demo session starts signed in as a CUHK-SZ undergraduate (`Fall 2026`).
 
-| Command | What it does |
+### Useful Scripts
+| Command | Purpose |
 |---|---|
-| `npm run dev` | Development server with hot reload on port 5174 |
-| `npm test` | Unit tests (scheduling logic) and an end-to-end smoke test of Task 2 |
-| `npm run typecheck` | TypeScript strict type check |
-| `npm run build` | Production build in `dist/` for static hosting |
-| `npm run build:single` | One self-contained `dist-single/index.html` that opens without a server |
-| `npm run preview` | Serve the production build locally |
+| `npm run dev` | Start Next.js development server on `http://localhost:3000` |
+| `npm run build` | Build production bundle |
+| `npm run start` | Serve production build locally |
+| `npm test` | Run data-alignment and scheduling-conflict unit tests |
+| `npm run check` | Run ESLint, TypeScript strict check, unit tests, and production build |
+| `npm run generate:data` | Deterministically regenerate `catalog-data.json` and `analytics-data.json` |
 
-### Starting from a clean state
+### AI Course Search (OpenRouter)
+To enable **AI Search (Beta)** in `/catalog`, copy `.env.example` to `.env.local` and set your [OpenRouter](https://openrouter.ai/keys) API key:
+```bash
+OPENROUTER_API_KEY=sk-or-v1-...
+OPENROUTER_MODEL=openai/gpt-4o-mini
+```
+Restart `npm run dev` after updating `.env.local`.
 
-Saved options and plan changes are kept in this browser's `localStorage` (key `planplayground-v4-courses`). To start again from the sample data, open **Help** (the **?** button, or press `?`) and choose **Reset sample data**.
-
-## 2. Target device
-
-- **Desktop or laptop browser:** a current Chrome, Edge or Safari.
-- **Window:** designed at 1440 × 900. The minimum supported width is 1280 px.
-- Phones and tablets are not supported.
-
-## 3. Context of use
-
-- **Who:** CUHK-SZ undergraduates who have compulsory classes that cannot move and need to fit other courses around them.
-- **When and where:** on a laptop before the registration window opens, usually once or twice a term, when deciding which section of a course to take.
-- **What they can do:** preview a section on their real week, see which sections overlap a locked class and why, see what each alternative costs in free time, save and compare up to three options, accept one into a planning timetable (with undo), and leave knowing the remaining steps for registration in SIS.
-
-## 4. Operating instructions
-
-_TODO: update for the final feature set. The three V4 task flows below are fully supported._
-
-All three tasks use **CSC3150 Operating Systems**, planned next to the locked **CSC3170 Database System**.
-
-**Task 1: preview a section, then leave the timetable unchanged.** In **Course workspace**, click **Section A**. Its meetings appear as dashed **Preview** blocks. Click it again, press `Esc`, or choose **Close preview**.
-
-**Task 2: resolve an overlap with a locked class.** Click **Section C** (it already shows an "Overlaps CSC3170" badge). Choose **Find alternative sections**, then hover over an alternative to see it on the timetable. Choose **Compare**, then **Use this section**, then **Accept and update plan**. Undo it from the toast, or later with **Restore** in the right panel.
-
-**Task 3: compare two weeks and choose one.** Preview Section A and choose **Save as option**, then do the same for Section B. Open **Options**, tick both, and choose **Compare 2 options**. Choose one, review it and accept it. The right panel then lists what remains: register in SIS (**Open SIS** opens a simulated page).
-
-### Keyboard
-
-| Key | Action |
-|---|---|
-| `Tab` | Move between controls |
-| `Enter` | Preview a section; press again to close |
-| `↑` `↓` | Move between sections or alternatives |
-| `←` `→` | Move between course chips |
-| `Esc` | Close the open panel or dialog (in the review dialog it means Back) |
-| `/` | Search courses |
-| `?` | Open help |
+### Resetting Sample Data
+Saved schedules, history, bookmarks, alerts, and GradTrak progress persist in `localStorage` (`pp-*` keys). To restore the clean Fall 2026 starting state at any time, click **?** (or press `?`) in the top navigation bar and choose **Reset sample data** (also available under the **CUHK-SZ** account menu).
 
 ---
 
-## 5. Project structure
+## 2. Target Device
 
-```
-app/
-├── index.html              Page shell and the inline SVG icon sprite
-├── src/
-│   ├── main.ts             Entry: installs events and tooltips, first render
-│   ├── styles.css          Design tokens (CSS custom properties) and all component styles
-│   ├── data/catalog.ts     Sample catalogue, the student's fixed week, SIS window (simulated data)
-│   ├── logic/schedule.ts   Pure scheduling logic: overlaps, eligibility, free half-days
-│   ├── state/store.ts      State shape, defaults, localStorage load and save
-│   ├── actions.ts          Every state change, as a named action (preview, save, accept, undo …)
-│   ├── events.ts           Event delegation for data-act / data-change / data-input / data-hover
-│   └── ui/
-│       ├── render.ts       Renders header, main view and overlays; focus return
-│       ├── morph.ts        Patches the DOM in place so focus, scroll and transitions survive renders
-│       ├── helpers.ts      Formatting helpers, plus the logic bound to the live plan
-│       ├── toast.ts        Toast with pause-on-hover and Undo
-│       ├── tooltip.ts      Shared tooltip for [data-tip]
-│       └── views/          workspace.ts, options.ts (Options and Compare), overlays.ts
-├── tests/
-│   ├── schedule.test.ts    Unit tests for the scheduling logic
-│   └── app.test.ts         Boots the app in jsdom and walks Task 2 end to end
-└── vite.config.ts          Build config: hosted build and single-file build
-```
+- **Primary platform:** Desktop or laptop web browser (current Chrome, Edge, or Safari).
+- **Recommended viewport:** Designed for `1440 × 900`, responsive down to `1280 px` width (with compact drawer fallback on narrower viewports).
 
-### How it works
+---
 
-- **One state object** (`state/store.ts`), changed only through the actions in `actions.ts`. After each action the state is saved and the UI re-renders.
-- **Rendering** builds HTML strings per view and patches them into the page with `ui/morph.ts`, matching elements by `data-k` / `data-fid`, so unchanged elements keep focus and animations.
-- **Scheduling logic** (`logic/schedule.ts`) is pure and takes the plan as an argument. Overlap detection, eligibility, cost lines and the free-time strip are computed, not hand-written.
-- **Data is simulated.** There is no backend and no SIS connection. **Open SIS** opens a page that is clearly labelled "Simulated SIS".
+## 3. Context of Use
 
-## Development plan
+- **Target users:** CUHK-SZ undergraduates who have fixed/compulsory classes that cannot move and need to fit elective or required sections around them before their SIS registration window opens.
+- **When & where:** On a laptop prior to Phase 1 / General Round / Add-Drop registration windows, typically once or twice per semester.
+- **What users can accomplish:**
+  1. Explore CUHK-SZ courses with multi-criteria filtering, historical grade distributions, enrollment trends, and campus building hover maps (**Catalog**, **Grades**, **Enrollment**).
+  2. Preview sections on their real weekly timetable as dashed ghost blocks without modifying their plan (**Task 1**).
+  3. Protect compulsory classes with **Lock**, immediately see why conflicting sections overlap, inspect eligible alternatives with free-time trade-off summaries, and inspect waitlist release rules (**Task 2**).
+  4. Compare two candidate weeks side by side with explicit difference summaries and no pre-selected default, accept a plan with 10-second **Undo** and **Restore**, export `.ics`, and step through the **Ready for SIS** handoff checklist (**Task 3**).
+  5. Track 120-unit University Core, School Package, and Major degree progress across 4 years (**GradTrak**).
 
-Part 1 of the final project. The detailed plan, with owners and dates, is in `../Team process/`.
+---
 
-- [ ] Fix the open items from the V4 verification record (wording, focus return, screen-reader table, `aria-describedby`)
-- [ ] Rename options (C11) and a richer waitlist state (C25 / C31)
-- [ ] First-run setup: choose term and load current classes
-- [ ] Plan any catalogue course, not only CSC3150
-- [ ] "Ready for SIS" summary with export
-- [ ] Deploy and add the live link above
-- [ ] Usability test, axe scan and NVDA pass, then refine
-- [ ] Update sections 4 and 6 of this README
+## 4. Operating Instructions
 
-## 6. Limitations
+The default starting plan (**Fall 2026 · My Plan**) contains 5 existing classes (`CSC 4130`, **`CSC 3170 [Locked]`**, `ENG 2001`, `CEC 3000`, `GEA 2000`) plus two pre-saved comparison options (`Option 1 · CSC 3150 #A` and `Option 2 · CSC 3150 #B`).
 
-_TODO: carry forward from V4 and update._ Sample data only; nothing is registered; data lives in one browser's `localStorage`; desktop only; English only.
+### Task 1 — Preview a Section Without Changing Your Plan
+1. Click **Scheduler** in the top navigation bar and open **Fall 2026 · My Plan** (use **Setup** next to `Fall 2026` at any time to adjust your term, imported base classes, and `Locked` compulsory slots).
+2. Click **Add class** in the left sidebar and search `CSC 3150`.
+3. Hover or click **CSC 3150 #A** — its meetings appear on the weekly timetable as dashed **Preview** blocks with a top preview status bar (`not in your plan`) and a one-time dismissible preview tip (`Got it`).
+4. Click **CSC 3150 #A** again, click **×**, or press `Esc` to dismiss the preview with your plan untouched (or click **Use this section** to open the **Review** confirmation dialog before modifying your plan).
+
+### Task 2 — Resolve an Overlap with a Locked Compulsory Class
+1. In **Add class**, notice **CSC 3150 #C** displays a pre-click badge: **Overlaps CSC 3170 (Mon)**.
+2. Click **CSC 3150 #C** to preview it — the grid highlights the red overlap ring with locked **CSC 3170**, and **Use this section** is disabled with an explicit explanation.
+3. Click **Find alternative sections** to open the right-hand Alternatives Drawer while keeping the weekly grid visible.
+4. Hover over **Section A**, **Section B**, or **Section D** to ghost-preview each option and compare their free-time trade-offs (e.g., *Keeps Fri morning free*). Inspect the **Excluded sections** group to view **Section E**'s simulated waitlist queue and test **Simulate 1 dropped seat** (undoable via the 10-second toast).
+5. Click **Use this section** on an eligible section, review the summary, and click **Accept and update plan**. Test **Undo** in the 10-second toast, or click **Restore** in the sidebar context bar.
+
+### Task 3 — Compare Options & Hand Off to CUHK-SZ SIS
+1. From the Schedule Editor header, click **Compare**.
+2. In the right pane dropdown, select **Option 1 · CSC 3150 #A** (or **Option 2 · CSC 3150 #B**). Inspect the explicit `Frees / Unique / Overlaps` comparison summary beneath each header.
+3. Notice neither option is pre-selected by default. Click **Choose this option** on your preferred week, then click **Review ...** → **Accept and update plan**.
+4. Back in the editor, click **Ready for SIS** in the top-right header to inspect the registration window (`2026.11.18 09:00 – 2026.11.25 17:00`), seat-urgency warnings (`≤ 3` seats left), **Copy list**, **Export `.ics`**, **Print**, or click **Open Simulated SIS** (`/sis`) to walk through the simulated enrollment cart.
+
+### Exploring the Full Platform
+- **Catalog (`/catalog`)**: Search (`/`), filter by Department, Requirement, Level, Units, Days, or Time; hover building names for the CUHK-SZ campus mini-map; see real-time locked-class overlap badges.
+- **GradTrak (`/gradtrak/dashboard`)**: Manage 4-year semester blocks, custom labels, and track 120-unit CUHK-SZ University Core, School Package, and Major requirements.
+- **Grades (`/grades`)** & **Enrollment (`/enrollment`)**: Compare historical GPA distributions and SIS registration phase curves across up to 4 CUHK-SZ courses simultaneously.
+
+### Keyboard Shortcuts
+| Key | Action |
+|---|---|
+| `?` | Open Help & State Glossary modal |
+| `/` | Focus Catalog search input |
+| `Esc` | Close active preview, drawer, or modal (in Review dialogs, returns Back) |
+| `Tab` / `Enter` | Navigate and activate controls |
+
+---
+
+## 5. Limitations
+
+- **Simulated data only:** Course enrollments, remaining seats, waitlist queues, historical grade distributions, and the `/sis` enrollment portal use synthetic CUHK-SZ sample data; no live connection to university SIS exists.
+- **Local browser storage:** All edits are persisted in the current browser's `localStorage` without a cloud database or university SSO authentication.
+- **English UI & desktop focus:** The interface is English-only (matching CUHK-SZ English-medium instruction and course documentation) and optimized for desktop screens (`≥ 1280 px`).

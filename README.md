@@ -16,7 +16,7 @@ CSC4130_project/
 ├── 4130_final.pdf                     Final project brief (due 18 Dec 2026)
 │
 ├── CSC4130-Team4-Final/               Final project (in progress)
-│   ├── app/                           Functional application: Vite + TypeScript (see app/README.md)
+│   ├── app/                           Functional application: Next.js + TypeScript + Tailwind CSS (see app/README.md)
 │   ├── Team process/                  Part 1 development plan, weekly log
 │   ├── Testing/                       Usability and accessibility testing
 │   ├── Report/                        Final report (ACM format)
