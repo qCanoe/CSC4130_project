@@ -1,92 +1,112 @@
-# CSC4130 Project: PlanPlayground
+# PlanPlayground (CUHK-SZ)
 
-CSC4130 Human-Machine Interaction · Undergraduate Team 4
+**CSC4130 Human-Machine Interaction · Undergraduate Team 4**
 
-This folder holds the team's full design journey for redesigning course planning around the university's Student Information System (SIS): needfinding interviews (Assignment 1), ideation, prototyping and heuristic evaluation (Assignment 2), and the final project brief.
+**Live Demo:** [planplayground.vercel.app](https://planplayground.vercel.app)
 
-**PlanPlayground** is a desktop web tool for *planning* a course section on the student's own weekly timetable before *registering* for it in SIS. It previews sections, explains overlaps with locked classes, compares alternatives, and hands off the remaining registration steps. It never registers anything itself.
+**PlanPlayground** is a desktop web application that helps CUHK-SZ undergraduates *plan* course sections on their real weekly timetable before *registering* in the Student Information System (SIS). It previews sections without altering the current schedule, explains overlaps with locked compulsory classes, compares candidate weeks side by side, tracks 4-year graduation progress, and guides the final SIS registration handoff. PlanPlayground is strictly a planning tool and never submits real SIS registrations.
 
 ---
 
-## Project structure
+## Key Features (Final Application)
 
+- **Course Catalog & AI Search (`/catalog`)**: Multi-criteria filtering (department, requirement, level, units, days, time), campus building hover maps, real-time locked-class overlap badges, simulated **Course Ratings**, and OpenRouter-powered **AI Course Search (Beta)** (`/api/ai-search`).
+- **Conflict-Aware Weekly Scheduler (`/schedules`)**: Ghost-preview sections before committing, protect compulsory courses with **Lock**, inspect eligible alternatives with free-time trade-off summaries, and simulate waitlist seat releases with 10-second **Undo / Restore**.
+- **Side-by-Side Plan Comparison (`/schedules/[scheduleId]/compare`)**: Compare candidate timetables with explicit `Frees / Unique / Overlaps` summaries and no pre-selected default.
+- **Grades & Enrollment Analytics (`/grades`, `/enrollment`)**: Compare historical GPA distributions and SIS registration phase curves across up to 4 courses simultaneously.
+- **4-Year Degree Tracker (`/gradtrak`)**: Plan semester blocks and track 120-unit University Core, School Package, and Major requirements.
+- **SIS Handoff (`/sis`)**: Registration window reminders, seat-urgency warnings, `.ics` calendar export, copyable course list, and a simulated SIS enrollment walkthrough.
+
+---
+
+## Quick Start
+
+### Option 1: Try Online
+Open [https://planplayground.vercel.app](https://planplayground.vercel.app) in a desktop browser (Chrome, Edge, or Safari; recommended width `≥ 1280 px`).
+
+### Option 2: Run the Final Application Locally
+
+Requires **Node.js 24+** and **npm**.
+
+```bash
+cd CSC4130-Team4-Final/app
+npm install
+npm run dev
 ```
+
+Visit [http://localhost:3000](http://localhost:3000). The demo starts signed in with a sample CUHK-SZ `Fall 2026` plan persisted in `localStorage`.
+
+> [!TIP]
+> To enable **AI Course Search (Beta)** locally, copy `CSC4130-Team4-Final/app/.env.example` to `.env.local` and set `OPENROUTER_API_KEY` (and optionally `OPENROUTER_MODEL`). See [CSC4130-Team4-Final/app/README.md](CSC4130-Team4-Final/app/README.md) for full operating instructions, keyboard shortcuts, and scripts.
+
+<details>
+<summary>Run the archived Assignment 2 V4 HTML prototype</summary>
+
+The Assignment 2 hi-fi prototype is a self-contained HTML file with no dependencies:
+
+```bash
+npx http-server "CSC4130-Team4-Assignment2/Phase 4 - High-Fidelity Prototype" -p 5174 -c-1
+```
+
+Then visit `http://localhost:5174/PlanPlayground-V4.html`.
+
+</details>
+
+---
+
+## Design Journey at a Glance
+
+| Stage | Directory | Deliverable |
+| --- | --- | --- |
+| Needfinding | `CSC4130-Team4-Assignment1/` | 8 semi-structured interviews on SIS registration; notes, ASR transcripts, consolidated master |
+| Ideation & Lo-Fi | `CSC4130-Team4-Assignment2/Phase1/` | Two sketched concepts and paper-prototype test sessions |
+| Mid-Fi Prototype | `CSC4130-Team4-Assignment2/Phase 2*` | Figma V2 → V3 (plus HTML V3) with evaluator briefs |
+| Heuristic Evaluation | `CSC4130-Team4-Assignment2/Phase 3 - Heuristic Evaluation/` | Individual and consolidated violation workbook |
+| Hi-Fi Prototype | `CSC4130-Team4-Assignment2/Phase 4 - High-Fidelity Prototype/` | Coded V4 HTML prototype, verification record, demo video |
+| Final Project | `CSC4130-Team4-Final/` | Full Next.js application (live on Vercel), usability testing, final report, and presentation |
+
+---
+
+## Project Structure
+
+```text
 CSC4130_project/
-├── README.md                          ← this file
+├── README.md                          ← Repository overview
 ├── 4130_final.pdf                     Final project brief (due 18 Dec 2026)
 │
-├── CSC4130-Team4-Final/               Final project (in progress)
-│   ├── app/                           Functional application: Next.js + TypeScript + Tailwind CSS (see app/README.md)
-│   ├── Team process/                  Part 1 development plan, weekly log
+├── CSC4130-Team4-Final/               Final project
+│   ├── README.md                      Deliverables checklist & quick start
+│   ├── app/                           Functional app: Next.js 16 + TypeScript + Tailwind CSS
+│   │   ├── src/app/                   App Router pages & /api/ai-search
+│   │   ├── src/components/            UI & domain components
+│   │   ├── src/lib/berkeleytime/      CUHK-SZ catalog/analytics data & planning logic
+│   │   └── scripts/                   Data generator & unit tests
+│   ├── Team process/                  Part 1 development plan & weekly log
 │   ├── Testing/                       Usability and accessibility testing
 │   ├── Report/                        Final report (ACM format)
 │   └── Presentation/                  Final presentation slides
 │
 ├── CSC4130-Team4-Assignment1/         Assignment 1: needfinding
 │   ├── Interview Plan.md              Research objectives, method, question guide
-│   ├── SIS 选课系统用户体验访谈.md       Interview template
 │   ├── SIS-Interview-Master-P01-P08-2026-10-14.{md,docx}
-│   │                                  Consolidated notes for all participants
-│   ├── P06-P07-Material-Index.md      Index of the P06/P07 material package
-│   ├── P06-P07-Sources.json           Portable source + hash manifest (P06/P07)
-│   ├── P08-Master-Sources-2026-10-14.json
-│   ├── Interview Consent Form/        Signed consent forms (01–03, 06–08)
-│   ├── Interview Note/                Per-participant notes, ASR transcripts
-│   │                                  (.md / .txt / raw .json), P06–P07 summary
-│   └── Interview Record/              Raw audio/video recordings (.mp4, .mp3)
+│   ├── Interview Consent Form/        Signed consent forms (P01–P03, P06–P08)
+│   ├── Interview Note/                Per-participant notes & ASR transcripts
+│   └── Interview Record/              Raw audio/video recordings
 │
 └── CSC4130-Team4-Assignment2/         Assignment 2: ideation → hi-fi prototype
-    ├── Team process index.md          Weekly timeline of team work and evidence
-    ├── Phase1/                        Ideation and low-fidelity testing
-    │   ├── 方案1草图/                   Concept 1 sketches + description
-    │   ├── 方案2草图/                   Concept 2 sketches + description
-    │   ├── Paper prototype test recordings/   P01/P02 session videos
-    │   ├── paper-controls-revision.pdf
-    │   └── assignment-2 phase1 新版(1).zip
+    ├── Team process index.md          Weekly timeline and evidence
+    ├── Phase1/                        Concept sketches & paper prototype recordings
     ├── Phase 2 - Team Process and Phase 3 Handoff/
-    │                                  Design record, evaluator brief, Figma V2
     ├── Phase 2 V3 - Phase 3 Evaluation/
-    │                                  Design record, evaluator brief, Figma + HTML V3
     ├── Phase 3 - Heuristic Evaluation/
-    │                                  Meeting & discussion records,
-    │                                  consolidated violation workbook (.xlsx)
     ├── Phase 4 - High-Fidelity Prototype/
-    │   ├── PlanPlayground-V4.html     Self-contained hi-fi prototype
-    │   ├── README.md                  Setup, target device, operating instructions
-    │   ├── Phase 4 Refinement and Prototype Design.md
-    │   ├── Phase 4 Verification Record.md
-    │   ├── Demo Video Script.md
-    │   └── undergraduate-team4-assignment2-video.mp4
-    └── Final submission/              Submitted report (.docx/.pdf) and zip
+    └── Final submission/              Submitted report and zip
 ```
 
-## Design journey at a glance
-
-| Stage | Where | Output |
-| --- | --- | --- |
-| Needfinding | `CSC4130-Team4-Assignment1/` | 8 planned semi-structured interviews on SIS registration; notes, transcripts, consolidated master |
-| Ideation & lo-fi | `Assignment2/Phase1/` | Two sketched concepts; paper-prototype sessions with two participants |
-| Mid-fi prototype | `Assignment2/Phase 2*` | Figma V2 → V3 (plus HTML V3) with evaluator briefs |
-| Heuristic evaluation | `Assignment2/Phase 3 - Heuristic Evaluation/` | Individual and consolidated violation workbook |
-| Hi-fi prototype | `Assignment2/Phase 4 - High-Fidelity Prototype/` | Coded V4 HTML prototype, verification record, demo video |
-| Final project | `CSC4130-Team4-Final/`, brief in `4130_final.pdf` | Functional application, final report and presentation (in progress) |
-
-## Running the current prototype
-
-The latest prototype is a single HTML file with no dependencies:
-
-1. Open `CSC4130-Team4-Assignment2/Phase 4 - High-Fidelity Prototype/PlanPlayground-V4.html` in a desktop browser.
-2. If the browser blocks local files, serve the folder instead (requires Node.js):
-
-   ```bash
-   npx http-server "CSC4130-Team4-Assignment2/Phase 4 - High-Fidelity Prototype" -p 5174 -c-1
-   ```
-
-   then visit `http://localhost:5174/PlanPlayground-V4.html`.
-
-See that folder's `README.md` for target device, context of use and operating instructions.
+---
 
 ## Notes
 
-- Interview recordings, transcripts and consent forms contain participant data. Keep them within the team and course submission.
-- Course registration and waitlist outcomes in the prototype are simulated.
+> [!NOTE]
+> - Course enrollments, remaining seats, waitlist queues, grade distributions, course ratings, and SIS checkout flows use simulated CUHK-SZ sample data.
+> - Interview recordings, transcripts, and consent forms in `CSC4130-Team4-Assignment1/` contain participant data and should stay strictly within the team and course submission.

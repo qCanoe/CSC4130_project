@@ -8,8 +8,11 @@ PlanPlayground is a desktop web application that helps CUHK-SZ undergraduates **
 
 ## 1. Access and Setup
 
+### Live Deployment
+Visit **[https://planplayground.vercel.app](https://planplayground.vercel.app)** in a desktop browser (Chrome, Edge, or Safari). No login is required; the demo session starts signed in as a CUHK-SZ undergraduate (`Fall 2026`).
+
 ### Prerequisites
-- [Node.js](https://nodejs.org/) 20+ (tested on Node.js 24) and npm.
+- [Node.js](https://nodejs.org/) 24+ and npm.
 
 ### Run Locally from Source
 ```bash
@@ -35,6 +38,12 @@ OPENROUTER_API_KEY=sk-or-v1-...
 OPENROUTER_MODEL=openai/gpt-4o-mini
 ```
 Restart `npm run dev` after updating `.env.local`.
+
+### Deployment (Vercel)
+This directory is linked to `mason17/planplayground` on Vercel (`Next.js` preset, production OpenRouter env vars configured). To publish updates to [https://planplayground.vercel.app](https://planplayground.vercel.app):
+```bash
+vercel --prod
+```
 
 ### Resetting Sample Data
 Saved schedules, history, bookmarks, alerts, and GradTrak progress persist in `localStorage` (`pp-*` keys). To restore the clean Fall 2026 starting state at any time, click **?** (or press `?`) in the top navigation bar and choose **Reset sample data** (also available under the **CUHK-SZ** account menu).
@@ -85,7 +94,7 @@ The default starting plan (**Fall 2026 · My Plan**) contains 5 existing classes
 4. Back in the editor, click **Ready for SIS** in the top-right header to inspect the registration window (`2026.11.18 09:00 – 2026.11.25 17:00`), seat-urgency warnings (`≤ 3` seats left), **Copy list**, **Export `.ics`**, **Print**, or click **Open Simulated SIS** (`/sis`) to walk through the simulated enrollment cart.
 
 ### Exploring the Full Platform
-- **Catalog (`/catalog`)**: Search (`/`), filter by Department, Requirement, Level, Units, Days, or Time; hover building names for the CUHK-SZ campus mini-map; see real-time locked-class overlap badges.
+- **Catalog (`/catalog`)**: Search (`/`), use **AI Search (Beta)**, filter by Department, Requirement, Level, Units, Days, or Time; hover building names for the CUHK-SZ campus mini-map; see real-time locked-class overlap badges and simulated **Course Ratings** on course detail pages.
 - **GradTrak (`/gradtrak/dashboard`)**: Manage 4-year semester blocks, custom labels, and track 120-unit CUHK-SZ University Core, School Package, and Major requirements.
 - **Grades (`/grades`)** & **Enrollment (`/enrollment`)**: Compare historical GPA distributions and SIS registration phase curves across up to 4 CUHK-SZ courses simultaneously.
 
